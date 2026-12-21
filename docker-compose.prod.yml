@@ -13,6 +13,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
       TZ: America/Lima
       PGTZ: America/Lima
+    # Solo hacia el propio servidor (no a internet): para conectarse con Navicat o similar por túnel SSH al puerto DB_PUERTO.
+    ports:
+      - "127.0.0.1:${DB_PUERTO:-5434}:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
     healthcheck:

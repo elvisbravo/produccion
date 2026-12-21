@@ -209,3 +209,12 @@ Puedes dejar que el propio sistema publique el sitio con HTTPS automático: en `
 | «Variables de entorno inválidas» en los registros de la API | Variable faltante o corta (el secreto JWT necesita 32 caracteres o más) |
 | La construcción se queda sin memoria o muere con «Killed» | Agrega intercambio (paso 1) |
 | `permission denied` al usar Docker | Agrega tu usuario al grupo: `sudo usermod -aG docker $USER` y vuelve a entrar |
+
+## Conectarse a la base con Navicat (u otro cliente)
+
+La base solo escucha en `127.0.0.1:5434` del servidor (cambia el puerto con `DB_PUERTO` en el `.env`; debe estar libre). Se entra por túnel SSH:
+
+- Pestaña **SSH**: host del servidor, puerto 22, tu usuario y contraseña o clave.
+- Pestaña **General**: host `localhost`, puerto `5434`, usuario `produccion`, base `produccion`, contraseña = `POSTGRES_PASSWORD` del `.env`.
+
+Si el servidor tiene otros Postgres, comprueba el puerto con `sudo ss -ltnp | grep 5434`: si lo usa otro, elige un puerto libre.
