@@ -11,11 +11,12 @@ import { AlertCircle, Copy, Loader2, MessageCircle, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
+import { Ayuda } from '@/components/ayuda'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { usePermiso } from '@/lib/permisos'
 import { api } from '@/lib/api'
@@ -115,9 +116,11 @@ function DialogoContacto({ persona, onCerrar }: { persona: PersonaResumen; onCer
             <FieldError errors={[e.celular]} />
           </Field>
           <Field data-invalid={Boolean(e.usuarioWhatsapp)}>
-            <FieldLabel htmlFor="ctp-usuario">Usuario de WhatsApp</FieldLabel>
-            <Input id="ctp-usuario" autoComplete="off" autoCapitalize="none" placeholder="@maria.lopez" className="font-mono" aria-invalid={Boolean(e.usuarioWhatsapp)} {...form.register('usuarioWhatsapp')} />
-            <FieldDescription>El cliente puede cambiarlo: si no lo encuentras en WhatsApp, pídeselo de nuevo.</FieldDescription>
+            <div className="flex items-center gap-1.5">
+              <FieldLabel htmlFor="ctp-usuario">Usuario de WhatsApp</FieldLabel>
+              <Ayuda id="ctp-usuario-ayuda" texto="El cliente puede cambiarlo: si no lo encuentras en WhatsApp, pídeselo de nuevo." />
+            </div>
+            <Input id="ctp-usuario" aria-describedby="ctp-usuario-ayuda" autoComplete="off" autoCapitalize="none" placeholder="@maria.lopez" className="font-mono" aria-invalid={Boolean(e.usuarioWhatsapp)} {...form.register('usuarioWhatsapp')} />
             <FieldError errors={[e.usuarioWhatsapp]} />
           </Field>
           <DialogFooter>

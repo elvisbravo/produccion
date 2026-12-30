@@ -15,6 +15,7 @@ import { AlertCircle, ArrowLeft, Loader2, Plus, Trash2, TriangleAlert } from 'lu
 import { useEffect, useState } from 'react'
 import { Controller, FormProvider, useFieldArray, useForm, useFormContext, useWatch, type FieldValues, type UseFormReturn } from 'react-hook-form'
 import { toast } from 'sonner'
+import { Ayuda } from '@/components/ayuda'
 import { CampoTiempo } from '@/components/campo-tiempo'
 import { Requerido } from '@/components/requerido'
 import { SelectorRemoto } from '@/components/selector-remoto'
@@ -202,9 +203,11 @@ function RegistrarClienteDirecto() {
                           <FieldError errors={[ei?.celular]} />
                         </Field>
                         <Field data-invalid={Boolean(ei?.usuarioWhatsapp)}>
-                          <FieldLabel htmlFor={`int-${i}-wa`}>Usuario de WhatsApp</FieldLabel>
-                          <Input id={`int-${i}-wa`} autoComplete="off" autoCapitalize="none" placeholder="@maria.lopez" aria-invalid={Boolean(ei?.usuarioWhatsapp)} {...register(`integrantes.${i}.usuarioWhatsapp`)} />
-                          <FieldDescription>Si no tienes su celular; podrás agregarlo después en su ficha.</FieldDescription>
+                          <div className="flex items-center gap-1.5">
+                            <FieldLabel htmlFor={`int-${i}-wa`}>Usuario de WhatsApp</FieldLabel>
+                            <Ayuda id={`int-${i}-wa-ayuda`} texto="Úsalo si no tienes su celular; podrás agregarlo después en su ficha." />
+                          </div>
+                          <Input id={`int-${i}-wa`} aria-describedby={`int-${i}-wa-ayuda`} autoComplete="off" autoCapitalize="none" placeholder="@maria.lopez" aria-invalid={Boolean(ei?.usuarioWhatsapp)} {...register(`integrantes.${i}.usuarioWhatsapp`)} />
                           <FieldError errors={[ei?.usuarioWhatsapp]} />
                         </Field>
                         <Field data-invalid={Boolean(ei?.nombres)}>

@@ -10,10 +10,11 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { TriangleAlert, Trash2, UserCheck } from 'lucide-react'
 import { Controller, useFormContext, useWatch } from 'react-hook-form'
+import { Ayuda } from '@/components/ayuda'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { BotonBuscarDni } from '@/features/consultas/components/boton-buscar-dni'
@@ -111,9 +112,13 @@ export function ContactoFila({ indice, puedeQuitar, onQuitar, onMarcarPrincipal,
           <FieldError errors={[errores?.celular]} />
         </Field>
         <Field data-invalid={Boolean(errores?.usuarioWhatsapp)}>
-          <FieldLabel htmlFor={id('usuario-wa')}>Usuario de WhatsApp</FieldLabel>
+          <div className="flex items-center gap-1.5">
+            <FieldLabel htmlFor={id('usuario-wa')}>Usuario de WhatsApp</FieldLabel>
+            <Ayuda id={id('usuario-wa-ayuda')} texto="Úsalo si no tienes su celular; podrás agregarlo después en su ficha." />
+          </div>
           <Input
             id={id('usuario-wa')}
+            aria-describedby={id('usuario-wa-ayuda')}
             autoComplete="off"
             autoCapitalize="none"
             placeholder="@maria.lopez"
@@ -121,7 +126,6 @@ export function ContactoFila({ indice, puedeQuitar, onQuitar, onMarcarPrincipal,
             aria-invalid={Boolean(errores?.usuarioWhatsapp)}
             {...register(`contactos.${indice}.usuarioWhatsapp`)}
           />
-          <FieldDescription>Si no tienes su celular. Basta con uno de los dos.</FieldDescription>
           <FieldError errors={[errores?.usuarioWhatsapp]} />
         </Field>
         <Field data-invalid={Boolean(errores?.nombres)}>
