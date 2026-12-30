@@ -126,7 +126,8 @@ function RegistrarClienteDirecto() {
   const e = formState.errors
   const integrantes = useFieldArray({ control, name: 'integrantes' })
   const pagos = useFieldArray({ control, name: 'pagos' })
-  const tipo = catalogos.tiposTrabajo.find((t) => t.id === useWatch({ control, name: 'tipoTrabajoId' }))
+  const tipoTrabajoId = useWatch({ control, name: 'tipoTrabajoId' })
+  const tipo = catalogos.tiposTrabajo.find((t) => t.id === tipoTrabajoId)
   const maxIntegrantes = Math.min(tipo?.maxIntegrantes ?? 5, 5)
   const titular = useWatch({ control, name: 'integrantes' })?.findIndex((i) => i.esTitular) ?? -1
   const tiempoActividad = Number(useWatch({ control, name: 'programacion.minutosEstimados' })) || 0
