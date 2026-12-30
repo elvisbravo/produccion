@@ -243,7 +243,7 @@ export class ProspectosService {
 
   /**
    * Busca, sin distinguir tildes ni mayúsculas, por código, título, nombre y apellido
-   * o celular/documento de cualquiera de sus contactos.
+   * o celular/usuario de WhatsApp/documento de cualquiera de sus contactos.
    */
   private async idsQueCoinciden(q: string): Promise<string[]> {
     const palabras = palabrasDe(q);
@@ -255,7 +255,7 @@ export class ProspectosService {
         OR EXISTS (
           SELECT 1 FROM prospecto_contacto pc JOIN persona pe ON pe.id = pc.persona_id
           WHERE pc.prospecto_id = p.id AND (
-            ${contieneTodas([Prisma.sql`pe.nombres`, Prisma.sql`pe.apellidos`], palabras)}
+            ${contieneTodas([Prisma.sql`pe.nombres`, Prisma.sql`pe.apellidos`, Prisma.sql`pe.usuario_whatsapp`], palabras)}
             OR ${contieneDigitos(Prisma.sql`pe.celular`, digitos)}
             OR ${contieneDigitos(Prisma.sql`pe.numero_documento`, digitos)}
           )

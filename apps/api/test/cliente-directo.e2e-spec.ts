@@ -60,7 +60,7 @@ describe('Cliente directo (e2e)', () => {
     const usuarios = Object.values(ids);
     await prisma.trabajo.deleteMany({ where: { creadoPor: { in: usuarios } } });
     await prisma.prospecto.deleteMany({ where: { creadoPor: { in: usuarios } } });
-    await prisma.persona.deleteMany({ where: { celular: { startsWith: `+519${sufijo}` } } });
+    await prisma.persona.deleteMany({ where: { OR: [{ celular: { startsWith: `+519${sufijo}` } }, { usuarioWhatsapp: { endsWith: sufijo } }] } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarios } } });
     await app.close();
   });
@@ -292,6 +292,62 @@ describe('Cliente directo (e2e)', () => {
     await prisma.entregable.updateMany({ where: { trabajoId: creado.id }, data: { estado: 'entregado' } });
     expect(await atrasado(actual)).toBeUndefined();
     await prisma.trabajo.deleteMany({ where: { id: creado.id } });
+    await prisma.prospecto.deleteMany({ where: { creadoPor: ids.prod, trabajo: null } });
+  });
+
+  it('un cliente sin celular se registra con su usuario de WhatsApp; el número se agrega después y nunca se mezclan personas', async () => {
+    const usuario = `eva.${sufijo}`;
+    const integrante = (cambios: object) => ({ nombres: 'Eva', apellidos: 'Usuaria', email: `eva.${sufijo}@correo.com`, tipoDocumento: 'DNI', numeroDocumento: `0${sufijo}8`, esTitular: true, ...cambios });
+    const sinContrato = { pagos: [], contrato: undefined };
+    const sinNada = await enviar('prod', { ...sinContrato, integrantes: [integrante({})] }).expect(400);
+    expect(sinNada.body.errores.map((e: { campo: string }) => e.campo)).toContain('integrantes.0.celular');
+
+    // Con contrato: el documento impreso trae el usuario
+    const uno = (await enviar('prod', { integrantes: [integrante({ usuarioWhatsapp: `@EVA.${sufijo}` })] }).expect(201)).body as TrabajoDetalle;
+    const persona = uno.integrantes[0];
+    expect(persona).toMatchObject({ celular: null, usuarioWhatsapp: usuario });
+    const contrato = (await http().get(`/api/documentos/contrato/${uno.id}`).set(como('admin')).expect(200)).body;
+    expect(contrato.integrantes[0]).toMatchObject({ celular: null, usuarioWhatsapp: usuario });
+
+    // Otro trabajo del mismo usuario reutiliza a la persona, y se busca por usuario (con o sin @)
+    const dos = (await enviar('prod', { ...sinContrato, integrantes: [integrante({ usuarioWhatsapp: usuario })] }).expect(201)).body as TrabajoDetalle;
+    expect(dos.integrantes[0].id).toBe(persona.id);
+    expect((await http().get(`/api/personas/por-usuario/${encodeURIComponent(`@${usuario}`)}`).set(como('admin')).expect(200)).body.coincidencia.persona.id).toBe(persona.id);
+    for (const q of [usuario, `@${usuario}`]) {
+      const lista = (await http().get('/api/trabajos').query({ q }).set(como('admin')).expect(200)).body.datos as { id: string }[];
+      expect(lista.map((t) => t.id)).toEqual(expect.arrayContaining([uno.id, dos.id]));
+      // Con @ solo se busca el usuario, no los números que lleve dentro
+      if (q.startsWith('@')) expect(lista).toHaveLength(2);
+    }
+
+    // El mismo usuario con otro documento es otra persona: no se mezclan
+    await enviar('prod', { ...sinContrato, integrantes: [integrante({ usuarioWhatsapp: usuario, numeroDocumento: `0${sufijo}9` })] }).expect(409);
+    // El mismo documento con otro apellido parece un número mal escrito
+    await enviar('prod', { ...sinContrato, integrantes: [integrante({ celular: `9${sufijo}31`, apellidos: 'Distinta' })] }).expect(409);
+    // El celular de una persona y el usuario de otra
+    const otra = await prisma.persona.create({ data: { celular: `+519${sufijo}32`, nombres: 'Otra' } });
+    await enviar('prod', { ...sinContrato, integrantes: [integrante({ celular: `9${sufijo}32`, usuarioWhatsapp: usuario })] }).expect(409);
+
+    // Se completa el número en su ficha
+    const cambiar = (q: Quien, datos: object) => http().put(`/api/personas/${persona.id}/contacto`).set(como(q)).send(datos);
+    await cambiar('aux', { celular: `9${sufijo}33` }).expect(403);
+    await cambiar('admin', {}).expect(400);
+    await cambiar('admin', { celular: `9${sufijo}32`, usuarioWhatsapp: usuario }).expect(409);
+    expect((await cambiar('admin', { celular: `9${sufijo}33`, usuarioWhatsapp: usuario }).expect(200)).body).toMatchObject({ celular: `+519${sufijo}33`, usuarioWhatsapp: usuario });
+    expect(await prisma.auditoria.count({ where: { entidad: 'persona', entidadId: persona.id, accion: 'editar_contacto' } })).toBe(1);
+    // Reconocida por el celular, se corrige el usuario que cambió; y solo por el documento, si lo demás cuadra
+    const tres = (await enviar('prod', { ...sinContrato, integrantes: [integrante({ celular: `9${sufijo}33`, usuarioWhatsapp: `eva_nueva${sufijo}` })] }).expect(201)).body as TrabajoDetalle;
+    expect(tres.integrantes[0]).toMatchObject({ id: persona.id, usuarioWhatsapp: `eva_nueva${sufijo}` });
+    await cambiar('admin', { celular: `9${sufijo}33` }).expect(200);
+    const cuatro = (await enviar('prod', { ...sinContrato, integrantes: [integrante({ usuarioWhatsapp: usuario })] }).expect(201)).body as TrabajoDetalle;
+    expect(cuatro.integrantes[0]).toMatchObject({ id: persona.id, celular: `+519${sufijo}33`, usuarioWhatsapp: usuario });
+
+    // «propios»: quien no sigue a ese cliente no puede tocar su contacto
+    await http().put(`/api/personas/${otra.id}/contacto`).set(como('ana')).send({ celular: `9${sufijo}34` }).expect(404);
+
+    const suyos = [uno.id, dos.id, tres.id, cuatro.id];
+    await prisma.pago.deleteMany({ where: { contrato: { trabajoId: { in: suyos } } } });
+    await prisma.trabajo.deleteMany({ where: { id: { in: suyos } } });
     await prisma.prospecto.deleteMany({ where: { creadoPor: ids.prod, trabajo: null } });
   });
 

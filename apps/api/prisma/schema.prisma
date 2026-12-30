@@ -452,8 +452,10 @@ enum TipoDocumento {
 
 model Persona {
   id              String         @id @default(uuid(7)) @db.Uuid
-  /// Celular/WhatsApp normalizado (+51987654321). Identifica a la persona.
-  celular         String         @unique @db.VarChar(20)
+  /// Celular/WhatsApp normalizado (+51987654321). Identifica a la persona; puede faltar si se conoce su usuario de WhatsApp.
+  celular         String?        @unique @db.VarChar(20)
+  /// Usuario de WhatsApp en minúsculas y sin la @. Siempre hay celular o usuario (persona_contacto_chk).
+  usuarioWhatsapp String?        @unique @map("usuario_whatsapp") @db.VarChar(35)
   nombres         String?        @db.VarChar(100)
   apellidos       String?        @db.VarChar(100)
   email           String?        @db.VarChar(150)

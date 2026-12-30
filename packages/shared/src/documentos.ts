@@ -326,7 +326,7 @@ export interface DocumentoContrato extends DocumentoBase {
   trabajo: { id: string; codigo: string; tipo: string; titulo: string | null; nivel: string | null; universidad: string | null; carrera: string | null; fechaInicio: string; fechaLimite: string }
   fechaFirma: string
   estado: string
-  integrantes: { nombre: string; documento: string | null; celular: string; email: string | null; esTitular: boolean }[]
+  integrantes: { nombre: string; documento: string | null; celular: string | null; usuarioWhatsapp: string | null; email: string | null; esTitular: boolean }[]
   montoTotal: number
   montoLetras: string
   formaPago: 'contado' | 'cuotas'

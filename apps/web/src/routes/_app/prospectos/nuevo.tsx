@@ -19,7 +19,7 @@ function NuevoProspecto() {
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Nuevo prospecto</h1>
         <p className="text-sm text-muted-foreground">
-          Solo el celular es obligatorio. Los demás datos se completan después o al convertirlo en cliente.
+          Solo es obligatorio el celular o el usuario de WhatsApp. Los demás datos se completan después o al convertirlo en cliente.
         </p>
       </div>
       <FormularioProspecto

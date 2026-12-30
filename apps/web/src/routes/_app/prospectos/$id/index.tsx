@@ -1,4 +1,4 @@
-import { diaEnLima, enlaceWhatsapp, formatearCelular, formatearSoles, NOMBRE_TIPO_DOCUMENTO, type CatalogosProspecto, type ProspectoEventoItem, type ResultadoCompletar, type TareaItem } from '@grupoes/shared'
+import { diaEnLima, formatearContacto, formatearSoles, NOMBRE_TIPO_DOCUMENTO, type CatalogosProspecto, type ProspectoEventoItem, type ResultadoCompletar, type TareaItem } from '@grupoes/shared'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { ArrowLeft, BadgeCheck, BriefcaseBusiness, CalendarPlus, ClipboardList, ExternalLink, FilePenLine, FileText, History, MessageCircle, Pencil, Plus, Star, UserRoundCog } from 'lucide-react'
@@ -7,7 +7,8 @@ import { Can } from '@/components/can'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { ContactoPersona } from '@/features/personas/contacto-persona'
+import { EnlaceWhatsapp } from '@/features/personas/enlace-whatsapp'
 import { HiloComentarios } from '@/features/comentarios/components/hilo-comentarios'
 import { CotizacionesProspecto } from '@/features/documentos/components/cotizaciones-prospecto'
 import { catalogosProspectoQuery, prospectoQuery } from '@/features/prospectos/api'
@@ -66,7 +67,7 @@ function DetalleProspecto() {
               <InsigniaTemperatura temperatura={p.temperatura} />
             </div>
             <h1 className="text-2xl font-semibold tracking-tight">
-              {nombreCompleto(principal) ?? formatearCelular(principal.celular)}
+              {nombreCompleto(principal) ?? formatearContacto(principal)}
               {p.contactos.length > 1 && <span className="text-muted-foreground"> y {p.contactos.length - 1} más</span>}
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -97,10 +98,10 @@ function DetalleProspecto() {
             )}
             <MenuCambioEtapa prospectoId={p.id} codigo={p.codigo} etapaActual={p.etapa} catalogos={catalogos} />
             <Button variant="outline" asChild>
-              <a href={enlaceWhatsapp(principal.celular)} target="_blank" rel="noreferrer">
+              <EnlaceWhatsapp persona={principal}>
                 <MessageCircle />
                 WhatsApp
-              </a>
+              </EnlaceWhatsapp>
             </Button>
             <Can permiso="prospectos.editar">
               <Button variant="outline" asChild>
@@ -170,19 +171,9 @@ function DetalleProspecto() {
                     )}
                   </div>
                   <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                    <dt className="text-muted-foreground">Celular</dt>
-                    <dd className="flex items-center gap-1 font-mono whitespace-nowrap">
-                      {formatearCelular(c.celular)}
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button variant="ghost" size="icon-xs" asChild>
-                            <a href={enlaceWhatsapp(c.celular)} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${nombreCompleto(c) ?? c.celular}`}>
-                              <MessageCircle />
-                            </a>
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>Abrir WhatsApp</TooltipContent>
-                      </Tooltip>
+                    <dt className="text-muted-foreground">Contacto</dt>
+                    <dd>
+                      <ContactoPersona persona={c} />
                     </dd>
                     <dt className="text-muted-foreground">Documento</dt>
                     <dd>{c.tipoDocumento ? `${NOMBRE_TIPO_DOCUMENTO[c.tipoDocumento]} ${c.numeroDocumento}` : '—'}</dd>
@@ -216,7 +207,7 @@ function DetalleProspecto() {
                 <Dato etiqueta="Origen">
                   {p.origen.nombre}
                   {p.referidoPor && (
-                    <span className="text-muted-foreground"> · por {nombreCompleto(p.referidoPor) ?? formatearCelular(p.referidoPor.celular)}</span>
+                    <span className="text-muted-foreground"> · por {nombreCompleto(p.referidoPor) ?? formatearContacto(p.referidoPor)}</span>
                   )}
                 </Dato>
                 <Dato etiqueta="Drive">

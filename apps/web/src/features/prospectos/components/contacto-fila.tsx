@@ -1,8 +1,9 @@
 import {
   NOMBRE_TIPO_DOCUMENTO,
   TIPOS_DOCUMENTO,
-  formatearCelular,
+  formatearContacto,
   normalizarCelular,
+  normalizarUsuarioWhatsapp,
   type ProspectoFormulario,
 } from '@grupoes/shared'
 import { useQuery } from '@tanstack/react-query'
@@ -12,14 +13,13 @@ import { Controller, useFormContext, useWatch } from 'react-hook-form'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Requerido } from '@/components/requerido'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { BotonBuscarDni } from '@/features/consultas/components/boton-buscar-dni'
 import { useDebounce } from '@/hooks/use-debounce'
 import { nombreCompleto } from '@/lib/formato'
-import { buscarPorCelular } from '../api'
+import { buscarCoincidencia } from '../api'
 
 interface Props {
   indice: number
@@ -36,16 +36,25 @@ export function ContactoFila({ indice, puedeQuitar, onQuitar, onMarcarPrincipal,
   const { control, register, setValue, getValues, formState } = useFormContext<ProspectoFormulario>()
   const errores = formState.errors.contactos?.[indice]
   const esPrincipal = useWatch({ control, name: `contactos.${indice}.esPrincipal` })
-  const celular = useWatch({ control, name: `contactos.${indice}.celular` })
+  const [celular, usuario] = useWatch({ control, name: [`contactos.${indice}.celular`, `contactos.${indice}.usuarioWhatsapp`] })
   const [tipoDoc, numeroDoc] = useWatch({ control, name: [`contactos.${indice}.tipoDocumento`, `contactos.${indice}.numeroDocumento`] })
   const normalizado = useDebounce(normalizarCelular(celular ?? ''), 400)
 
-  const { data } = useQuery({
+  const usuarioNormalizado = useDebounce(normalizarUsuarioWhatsapp(usuario ?? ''), 400)
+
+  const { data: porCelular } = useQuery({
     queryKey: ['personas', 'por-celular', normalizado],
-    queryFn: ({ signal }) => buscarPorCelular(normalizado!, signal),
+    queryFn: ({ signal }) => buscarCoincidencia('celular', normalizado!, signal),
     enabled: Boolean(normalizado),
     staleTime: 30_000,
   })
+  const { data: porUsuario } = useQuery({
+    queryKey: ['personas', 'por-usuario', usuarioNormalizado],
+    queryFn: ({ signal }) => buscarCoincidencia('usuario', usuarioNormalizado!, signal),
+    enabled: Boolean(usuarioNormalizado),
+    staleTime: 30_000,
+  })
+  const data = porCelular?.coincidencia ? porCelular : porUsuario
   const coincidencia = data?.coincidencia && !personasDelProspecto.includes(data.coincidencia.persona.id) ? data.coincidencia : null
   const otrosProspectos = coincidencia?.prospectos.filter((p) => p.id !== prospectoId) ?? []
 
@@ -89,11 +98,7 @@ export function ContactoFila({ indice, puedeQuitar, onQuitar, onMarcarPrincipal,
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Field data-invalid={Boolean(errores?.celular)}>
-          <FieldLabel htmlFor={id('celular')}>
-            <span>
-              Celular (WhatsApp) <Requerido />
-            </span>
-          </FieldLabel>
+          <FieldLabel htmlFor={id('celular')}>Celular (WhatsApp)</FieldLabel>
           <Input
             id={id('celular')}
             inputMode="tel"
@@ -104,6 +109,20 @@ export function ContactoFila({ indice, puedeQuitar, onQuitar, onMarcarPrincipal,
             {...register(`contactos.${indice}.celular`)}
           />
           <FieldError errors={[errores?.celular]} />
+        </Field>
+        <Field data-invalid={Boolean(errores?.usuarioWhatsapp)}>
+          <FieldLabel htmlFor={id('usuario-wa')}>Usuario de WhatsApp</FieldLabel>
+          <Input
+            id={id('usuario-wa')}
+            autoComplete="off"
+            autoCapitalize="none"
+            placeholder="@maria.lopez"
+            className="font-mono"
+            aria-invalid={Boolean(errores?.usuarioWhatsapp)}
+            {...register(`contactos.${indice}.usuarioWhatsapp`)}
+          />
+          <FieldDescription>Si no tienes su celular. Basta con uno de los dos.</FieldDescription>
+          <FieldError errors={[errores?.usuarioWhatsapp]} />
         </Field>
         <Field data-invalid={Boolean(errores?.nombres)}>
           <FieldLabel htmlFor={id('nombres')}>Nombres</FieldLabel>
@@ -176,11 +195,11 @@ export function ContactoFila({ indice, puedeQuitar, onQuitar, onMarcarPrincipal,
         <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
           <TriangleAlert />
           <AlertTitle>
-            Este celular ya está registrado{nombreCompleto(coincidencia.persona) ? `: ${nombreCompleto(coincidencia.persona)}` : ''}
+            {porCelular?.coincidencia ? 'Este celular' : 'Este usuario de WhatsApp'} ya está registrado{nombreCompleto(coincidencia.persona) ? `: ${nombreCompleto(coincidencia.persona)}` : ''}
           </AlertTitle>
           <AlertDescription className="text-amber-900/90 dark:text-amber-100/90">
             <p>
-              Se reutilizará su registro ({formatearCelular(coincidencia.persona.celular)}).
+              Se reutilizará su registro ({formatearContacto(coincidencia.persona)}).
               {otrosProspectos.length > 0 && ' Tiene estos prospectos: '}
               {otrosProspectos.map((p, i) => (
                 <span key={p.id}>

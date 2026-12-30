@@ -1,4 +1,4 @@
-import { formatearCelular, NOMBRE_TEMPERATURA, TEMPERATURAS } from '@grupoes/shared'
+import { formatearContacto, NOMBRE_TEMPERATURA, TEMPERATURAS } from '@grupoes/shared'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight, Plus, Search, Users } from 'lucide-react'
@@ -227,7 +227,7 @@ function ListadoProspectos() {
                               {nombreCompleto(contacto) ?? <span className="text-muted-foreground italic">Sin nombre</span>}
                               {p.totalContactos > 1 && <span className="ml-1 text-muted-foreground">+{p.totalContactos - 1}</span>}
                             </span>
-                            {contacto && <span className="font-mono text-xs text-muted-foreground">{formatearCelular(contacto.celular)}</span>}
+                            {contacto && <span className="font-mono text-xs text-muted-foreground">{formatearContacto(contacto)}</span>}
                           </div>
                         </TableCell>
                         <TableCell className="hidden md:table-cell">

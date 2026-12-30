@@ -1,4 +1,4 @@
-import { fechaLarga, formatearSoles } from '@grupoes/shared'
+import { fechaLarga, formatearContacto, formatearSoles } from '@grupoes/shared'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { documentoContratoQuery } from '@/features/documentos/api'
@@ -23,10 +23,16 @@ export const Route = createFileRoute('/imprimir/contrato/$id')({
 function Contrato() {
   const { id } = Route.useParams()
   const { data: d } = useSuspenseQuery(documentoContratoQuery(id))
+  const sinCelular = d.integrantes.filter((i) => !i.celular)
   const titular = d.integrantes.find((i) => i.esTitular) ?? d.integrantes[0]
   return (
     <>
       <BarraImpresion titulo={`Contrato ${d.trabajo.codigo} - ${titular?.nombre ?? ''}`} />
+      {sinCelular.length > 0 && (
+        <p role="status" className="mx-auto mt-4 max-w-3xl px-4 text-sm text-amber-800 print:hidden dark:text-amber-300">
+          Falta el celular de {sinCelular.map((i) => i.nombre).join(', ')}. {d.integrantes.length > 1 && 'En el contrato saldrá su usuario de WhatsApp. '}Puedes agregarlo desde la ficha del trabajo. Este aviso no se imprime.
+        </p>
+      )}
       <Hoja anulada={d.estado === 'anulado'}>
         <Membrete empresa={d.empresa} documento="Contrato" numero={d.trabajo.codigo} detalle={fechaLarga(d.fechaFirma)} />
         <h1 className="text-center text-[12.5pt] font-bold uppercase">Contrato de prestación de servicios</h1>
@@ -40,18 +46,18 @@ function Contrato() {
                 <tr>
                   <th className={celdaEncabezado}>Nombre</th>
                   <th className={celdaEncabezado}>Documento</th>
-                  <th className={celdaEncabezado}>Celular</th>
+                  <th className={celdaEncabezado}>{sinCelular.length > 0 ? 'Celular / WhatsApp' : 'Celular'}</th>
                 </tr>
               </thead>
               <tbody>
                 {d.integrantes.map((i) => (
-                  <tr key={i.celular}>
+                  <tr key={i.celular ?? i.usuarioWhatsapp}>
                     <td className={celda}>
                       {i.nombre}
                       {i.esTitular && <span className="text-zinc-600"> (titular)</span>}
                     </td>
                     <td className={celda}>{i.documento ?? '—'}</td>
-                    <td className={celda}>{i.celular}</td>
+                    <td className={celda}>{i.celular ?? formatearContacto(i)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1,7 +1,6 @@
 import {
   diaEnLima,
-  enlaceWhatsapp,
-  formatearCelular,
+  formatearContacto,
   horaEnLima,
   NOMBRE_SEGUIMIENTO,
   SEGUIMIENTOS,
@@ -24,6 +23,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { EnlaceWhatsapp } from '@/features/personas/enlace-whatsapp'
 import { DialogoApoyo } from '@/features/produccion/components/dialogo-apoyo'
 import { DialogoInicio } from '@/features/produccion/components/dialogo-inicio'
 import { PuntoSemaforo } from '@/features/produccion/components/insignias'
@@ -263,7 +263,7 @@ function Fila({ f }: { f: EntregaFila }) {
   const puedeProgramar = usePermiso('programacion.programar')
   const puedeReasignar = usePermiso('programacion.reasignar')
   const [dialogo, setDialogo] = useState<'inicio' | 'auxiliar' | null>(null)
-  const cliente = t.proveedor ? `${t.proveedor.nombres} ${t.proveedor.apellidos}` : (nombreCompleto(t.titular) ?? (t.titular ? formatearCelular(t.titular.celular) : null))
+  const cliente = t.proveedor ? `${t.proveedor.nombres} ${t.proveedor.apellidos}` : (nombreCompleto(t.titular) ?? (t.titular ? formatearContacto(t.titular) : null))
   const fondo = FONDO_FILA[t.seguimiento.principal]
 
   return (
@@ -295,9 +295,9 @@ function Fila({ f }: { f: EntregaFila }) {
         <div className="font-mono text-xs text-muted-foreground">
           {t.codigo}
           {t.titular && (
-            <a href={enlaceWhatsapp(t.titular.celular)} target="_blank" rel="noreferrer" className="ml-2 hover:underline">
-              {formatearCelular(t.titular.celular)}
-            </a>
+            <EnlaceWhatsapp persona={t.titular} className="ml-2 hover:underline">
+              {formatearContacto(t.titular)}
+            </EnlaceWhatsapp>
           )}
         </div>
       </TableCell>
@@ -396,7 +396,7 @@ function descargarCsv(tablero: TableroEntregas) {
       f.actividad?.nombre ?? '',
       f.actividad ? duracion(f.actividad.minutosEstimados) : '',
       cliente,
-      t.titular?.celular ?? '',
+      t.titular ? (t.titular.celular ?? formatearContacto(t.titular)) : '',
       f.enlace ?? '',
       f.entregaCliente,
       t.jefeResponsable ? corto(t.jefeResponsable) : '',

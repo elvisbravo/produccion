@@ -98,15 +98,15 @@ export class ClientesDirectosService {
     }
 
     const id = await this.prisma.$transaction(async (tx) => {
-      // Cada integrante es una persona (se identifica por su celular); si ya existía, se completan sus datos.
-      const personas: { personaId: string; esPrincipal: boolean; orden: number; celular: string }[] = [];
+      // Cada integrante es una persona (se identifica por su celular, usuario de WhatsApp o documento); si ya existía, se completan sus datos.
+      const personas: { personaId: string; esPrincipal: boolean; orden: number }[] = [];
       for (const [orden, i] of datos.integrantes.entries()) {
         const persona = await this.personas.resolver(
           tx,
-          { celular: i.celular, nombres: i.nombres, apellidos: i.apellidos, email: i.email, tipoDocumento: i.tipoDocumento, numeroDocumento: i.numeroDocumento, esPrincipal: i.esTitular },
+          { celular: i.celular, usuarioWhatsapp: i.usuarioWhatsapp, nombres: i.nombres, apellidos: i.apellidos, email: i.email, tipoDocumento: i.tipoDocumento, numeroDocumento: i.numeroDocumento, esPrincipal: i.esTitular },
           actor.usuarioId,
         );
-        personas.push({ personaId: persona.id, esPrincipal: i.esTitular, orden, celular: i.celular });
+        personas.push({ personaId: persona.id, esPrincipal: i.esTitular, orden });
       }
 
       const origen = (await tx.origenContacto.findUnique({ where: { nombre: ORIGEN } })) ?? (await tx.origenContacto.create({ data: { nombre: ORIGEN, orden: 99 } }));
@@ -144,7 +144,6 @@ export class ClientesDirectosService {
         {
           prospectoId: prospecto.id,
           prospecto: { ...prospecto, tipoTrabajo: { diasGarantia: tipo.diasGarantia } },
-          celulares: new Map(personas.map((p) => [p.personaId, p.celular])),
           ganadaId: ganada.id,
           datos: conversion,
           pagos: datos.pagos,

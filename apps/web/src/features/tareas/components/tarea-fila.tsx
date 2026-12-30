@@ -1,5 +1,5 @@
 import {
-  formatearCelular,
+  formatearContacto,
   NOMBRE_ESTADO_TAREA,
   NOMBRE_MODALIDAD,
   type ActividadCatalogo,
@@ -105,7 +105,7 @@ export function TareaFila({ tarea, hoy, actividades, catalogos, mostrarProspecto
           {mostrarProspecto && tarea.prospecto && (
             <ReferenciaProspecto prospecto={tarea.prospecto} enlazar={puedeVerProspecto}>
               <span className="font-mono text-xs">{tarea.prospecto.codigo}</span>
-              {contacto && ` · ${nombreCompleto(contacto) ?? formatearCelular(contacto.celular)}`}
+              {contacto && ` · ${nombreCompleto(contacto) ?? formatearContacto(contacto)}`}
             </ReferenciaProspecto>
           )}
           {tarea.trabajo && (

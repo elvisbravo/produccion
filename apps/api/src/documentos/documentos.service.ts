@@ -187,6 +187,7 @@ export class DocumentosService {
       nombre: nombrePersona(i.persona),
       documento: documentoPersona(i.persona),
       celular: i.persona.celular,
+      usuarioWhatsapp: i.persona.usuarioWhatsapp,
       email: i.persona.email,
       esTitular: i.esTitular,
     }));

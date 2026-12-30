@@ -1,4 +1,4 @@
-import { diaEnLima, enlaceWhatsapp, ESTADOS_ACTIVOS, formatearCelular, NOMBRE_ESTADO_TAREA, NOMBRE_MODALIDAD, sumarDias, type ReunionFila } from '@grupoes/shared'
+import { diaEnLima, ESTADOS_ACTIVOS, formatearContacto, NOMBRE_ESTADO_TAREA, NOMBRE_MODALIDAD, sumarDias, type ReunionFila } from '@grupoes/shared'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { CalendarClock, CalendarRange, ChevronLeft, ChevronRight, ExternalLink, MessageCircle, Pencil, UserRoundPen, Video, XCircle } from 'lucide-react'
@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { EnlaceWhatsapp } from '@/features/personas/enlace-whatsapp'
 import { reunionesQuery } from '@/features/tareas/api'
 import { DialogoEnlaceReunion } from '@/features/tareas/components/dialogo-enlace'
 import { DialogoEquipoReunion } from '@/features/tareas/components/dialogo-equipo-reunion'
@@ -241,11 +242,11 @@ function Fila({ fila: f }: { fila: ReunionFila }) {
         <TableCell className="whitespace-nowrap">
           {f.cliente ? (
             <span className="inline-flex items-center gap-1">
-              <span className="font-mono text-xs">{formatearCelular(f.cliente.celular)}</span>
+              <span className="font-mono text-xs">{formatearContacto(f.cliente)}</span>
               <Button variant="ghost" size="icon-xs" asChild>
-                <a href={enlaceWhatsapp(f.cliente.celular)} target="_blank" rel="noreferrer" aria-label="Abrir WhatsApp del cliente">
+                <EnlaceWhatsapp persona={f.cliente} aria-label="Abrir WhatsApp del cliente">
                   <MessageCircle />
-                </a>
+                </EnlaceWhatsapp>
               </Button>
             </span>
           ) : (

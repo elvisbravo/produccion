@@ -66,8 +66,9 @@ export function useGuardarProspecto(id?: string) {
   })
 }
 
-export const buscarPorCelular = (celular: string, signal?: AbortSignal) =>
-  api<{ coincidencia: CoincidenciaPersona | null }>(`/personas/por-celular/${encodeURIComponent(celular)}`, { signal })
+/** ¿Ya hay una persona con ese celular o usuario de WhatsApp? */
+export const buscarCoincidencia = (por: 'celular' | 'usuario', valor: string, signal?: AbortSignal) =>
+  api<{ coincidencia: CoincidenciaPersona | null }>(`/personas/por-${por}/${encodeURIComponent(valor)}`, { signal })
 
 export const buscarPersonas = (q: string, signal?: AbortSignal) =>
   api<PersonaResumen[]>(`/personas${aQuery({ q })}`, { signal })

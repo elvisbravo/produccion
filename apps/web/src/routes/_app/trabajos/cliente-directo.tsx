@@ -52,7 +52,7 @@ function horaSugerida(): string {
   return `${String(Math.min(21, Math.max(7, h + 1))).padStart(2, '0')}:00`
 }
 
-const integranteVacio = (esTitular: boolean) => ({ celular: '', nombres: '', apellidos: '', email: '', tipoDocumento: 'DNI' as TipoDocumento, numeroDocumento: '', esTitular })
+const integranteVacio = (esTitular: boolean) => ({ celular: '', usuarioWhatsapp: '', nombres: '', apellidos: '', email: '', tipoDocumento: 'DNI' as TipoDocumento, numeroDocumento: '', esTitular })
 
 /** El botón de consulta de DNI de un integrante (un componente aparte porque usa hooks por fila). */
 function BuscarDniIntegrante({ indice }: { indice: number }) {
@@ -111,7 +111,7 @@ function RegistrarClienteDirecto() {
     if (!v) setValue('proveedorId', '')
     // Con proveedor el integrante es opcional: si estaba en blanco se quita; al desmarcar vuelve el primero.
     const actuales = getValues('integrantes')
-    const enBlanco = (i: (typeof actuales)[number]) => !i.celular && !i.nombres && !i.apellidos && !i.numeroDocumento && !i.email
+    const enBlanco = (i: (typeof actuales)[number]) => !i.celular && !i.usuarioWhatsapp && !i.nombres && !i.apellidos && !i.numeroDocumento && !i.email
     if (v && actuales.length === 1 && enBlanco(actuales[0])) integrantes.replace([])
     if (!v && actuales.length === 0) integrantes.replace([integranteVacio(true)])
   }
@@ -173,7 +173,7 @@ function RegistrarClienteDirecto() {
             <CardHeader>
               <CardTitle>Integrantes</CardTitle>
               <CardDescription>
-                Cada integrante necesita celular, documento, nombres y apellidos; y al menos uno, un correo. Máximo {maxIntegrantes}. Si el celular ya existe, se reutiliza a la persona.
+                Cada integrante necesita celular o usuario de WhatsApp, documento, nombres y apellidos; y al menos uno, un correo. Máximo {maxIntegrantes}. Si la persona ya está registrada, se reutiliza.
                 {deProveedor && ' Como el trabajo es de un proveedor, los integrantes son opcionales: puedes registrar solo el trabajo.'}
               </CardDescription>
             </CardHeader>
@@ -197,13 +197,15 @@ function RegistrarClienteDirecto() {
                       </div>
                       <div className="grid gap-3 sm:grid-cols-3">
                         <Field data-invalid={Boolean(ei?.celular)}>
-                          <FieldLabel htmlFor={`int-${i}-cel`}>
-                            <span>
-                              Celular <Requerido />
-                            </span>
-                          </FieldLabel>
+                          <FieldLabel htmlFor={`int-${i}-cel`}>Celular</FieldLabel>
                           <Input id={`int-${i}-cel`} inputMode="tel" aria-invalid={Boolean(ei?.celular)} {...register(`integrantes.${i}.celular`)} />
                           <FieldError errors={[ei?.celular]} />
+                        </Field>
+                        <Field data-invalid={Boolean(ei?.usuarioWhatsapp)}>
+                          <FieldLabel htmlFor={`int-${i}-wa`}>Usuario de WhatsApp</FieldLabel>
+                          <Input id={`int-${i}-wa`} autoComplete="off" autoCapitalize="none" placeholder="@maria.lopez" aria-invalid={Boolean(ei?.usuarioWhatsapp)} {...register(`integrantes.${i}.usuarioWhatsapp`)} />
+                          <FieldDescription>Si no tienes su celular; podrás agregarlo después en su ficha.</FieldDescription>
+                          <FieldError errors={[ei?.usuarioWhatsapp]} />
                         </Field>
                         <Field data-invalid={Boolean(ei?.nombres)}>
                           <FieldLabel htmlFor={`int-${i}-nom`}>

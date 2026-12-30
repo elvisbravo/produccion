@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { normalizarCelular } from './celular.js'
+import { camposContacto, exigirContacto, type MedioContacto } from './celular.js'
 import { programarTareaSchema, type TareaItem } from './tareas.js'
 
 export const TIPOS_DOCUMENTO = ['DNI', 'CE', 'PASAPORTE'] as const
@@ -50,18 +50,7 @@ const idRequerido = (mensaje: string) => z.string({ error: mensaje }).min(1, men
 
 export const contactoSchema = z
   .object({
-    celular: z
-      .string()
-      .trim()
-      .min(1, 'El celular es obligatorio')
-      .transform((v, ctx) => {
-        const normalizado = normalizarCelular(v)
-        if (!normalizado) {
-          ctx.addIssue({ code: 'custom', message: 'Celular no válido (ej. 987 654 321 o +51 987 654 321)' })
-          return z.NEVER
-        }
-        return normalizado
-      }),
+    ...camposContacto,
     nombres: textoOpcional(100),
     apellidos: textoOpcional(100),
     email: z
@@ -84,6 +73,7 @@ export const contactoSchema = z
       .transform((v) => (v ? v : undefined)),
     esPrincipal: z.boolean().default(false),
   })
+  .refine(...exigirContacto)
   .superRefine(validarDocumento)
 
 export const MAX_CONTACTOS = 5
@@ -123,12 +113,14 @@ export const prospectoSchema = z
     if (principales !== 1) {
       ctx.addIssue({ code: 'custom', path: ['contactos'], message: 'Marca un contacto como principal' })
     }
-    const vistos = new Map<string, number>()
     p.contactos.forEach((c, i) => {
-      if (vistos.has(c.celular)) {
+      const anteriores = p.contactos.slice(0, i)
+      if (c.celular && anteriores.some((a) => a.celular === c.celular)) {
         ctx.addIssue({ code: 'custom', path: ['contactos', i, 'celular'], message: 'Este celular ya está en otro contacto' })
       }
-      vistos.set(c.celular, i)
+      if (c.usuarioWhatsapp && anteriores.some((a) => a.usuarioWhatsapp === c.usuarioWhatsapp)) {
+        ctx.addIssue({ code: 'custom', path: ['contactos', i, 'usuarioWhatsapp'], message: 'Este usuario ya está en otro contacto' })
+      }
     })
   })
 
@@ -181,9 +173,8 @@ export interface CatalogosProspecto {
   motivosPerdida: Opcion[]
 }
 
-export interface PersonaResumen {
+export interface PersonaResumen extends MedioContacto {
   id: string
-  celular: string
   nombres: string | null
   apellidos: string | null
   email: string | null
@@ -191,7 +182,7 @@ export interface PersonaResumen {
   numeroDocumento: string | null
 }
 
-/** Resultado de buscar una persona por celular para detectar duplicados. */
+/** Resultado de buscar una persona por celular o usuario de WhatsApp para detectar duplicados. */
 export interface CoincidenciaPersona {
   persona: PersonaResumen
   prospectos: { id: string; codigo: string; etapa: string; abierto: boolean; tipoTrabajo: string }[]

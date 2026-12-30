@@ -1,7 +1,8 @@
-import { enlaceWhatsapp, formatearCelular, type TarjetaSeguimiento } from '@grupoes/shared'
+import { formatearContacto, type TarjetaSeguimiento } from '@grupoes/shared'
 import { Link } from '@tanstack/react-router'
 import { CalendarClock, CircleAlert, MessageCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { EnlaceWhatsapp } from '@/features/personas/enlace-whatsapp'
 import { InsigniaTemperatura } from '@/features/prospectos/components/insignias'
 import { describirCuando, nombreCompleto } from '@/lib/formato'
 import { iniciales } from '@/lib/menu'
@@ -71,7 +72,7 @@ export function Tarjeta({ p, hoy, arrastrando }: Props) {
           {p.nivelAcademico && <span className="font-normal text-muted-foreground"> · {p.nivelAcademico}</span>}
         </span>
         <span className="truncate text-sm">
-          {nombreCompleto(contacto) ?? (contacto ? formatearCelular(contacto.celular) : '—')}
+          {nombreCompleto(contacto) ?? (contacto ? formatearContacto(contacto) : '—')}
           {p.totalContactos > 1 && <span className="text-muted-foreground"> +{p.totalContactos - 1}</span>}
         </span>
         {(p.universidad || p.carrera) && (
@@ -92,16 +93,13 @@ export function Tarjeta({ p, hoy, arrastrando }: Props) {
           </Badge>
         )}
         {contacto && (
-          <a
-            href={enlaceWhatsapp(contacto.celular)}
-            target="_blank"
-            rel="noreferrer"
+          <EnlaceWhatsapp persona={contacto}
             draggable={false}
-            aria-label={`Abrir WhatsApp de ${nombreCompleto(contacto) ?? contacto.celular}`}
+            aria-label={`Abrir WhatsApp de ${nombreCompleto(contacto) ?? formatearContacto(contacto)}`}
             className="relative z-10 ml-auto flex size-7 items-center justify-center rounded-md border text-green-700 hover:bg-muted dark:text-green-400"
           >
             <MessageCircle className="size-3.5" />
-          </a>
+          </EnlaceWhatsapp>
         )}
       </div>
     </article>

@@ -1,4 +1,4 @@
-import { formatearCelular, NOMBRE_TEMPERATURA, TEMPERATURAS, type TableroSeguimiento, type TarjetaSeguimiento } from '@grupoes/shared'
+import { formatearContacto, NOMBRE_TEMPERATURA, TEMPERATURAS, type TableroSeguimiento, type TarjetaSeguimiento } from '@grupoes/shared'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { LayoutList, Plus, Search, SquareKanban } from 'lucide-react'
@@ -59,7 +59,7 @@ function PaginaSeguimiento() {
       if (busqueda.temperatura && p.temperatura !== busqueda.temperatura) return false
       if (!q) return true
       const c = p.contactoPrincipal
-      const texto = normalizar([p.codigo, p.titulo, c?.nombres, c?.apellidos, c?.celular, p.universidad, p.carrera].filter(Boolean).join(' '))
+      const texto = normalizar([p.codigo, p.titulo, c?.nombres, c?.apellidos, c?.celular, c?.usuarioWhatsapp && `@${c.usuarioWhatsapp}`, p.universidad, p.carrera].filter(Boolean).join(' '))
       return q.split(' ').every((palabra) => texto.includes(palabra))
     })
   }, [tablero, busqueda.temperatura, q])
@@ -183,7 +183,7 @@ function Lista({ prospectos, tablero }: { prospectos: TarjetaSeguimiento[]; tabl
           <li key={p.id} className="relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-muted/40">
             <div className="flex min-w-56 flex-1 flex-col">
               <Link to="/prospectos/$id" params={{ id: p.id }} className="font-medium after:absolute after:inset-0">
-                {nombreCompleto(p.contactoPrincipal) ?? (p.contactoPrincipal ? formatearCelular(p.contactoPrincipal.celular) : p.codigo)}
+                {nombreCompleto(p.contactoPrincipal) ?? (p.contactoPrincipal ? formatearContacto(p.contactoPrincipal) : p.codigo)}
               </Link>
               <span className="text-xs text-muted-foreground">
                 <span className="font-mono">{p.codigo}</span> · {p.tipoTrabajo}

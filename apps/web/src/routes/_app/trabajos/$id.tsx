@@ -1,7 +1,6 @@
 import {
   diaEnLima,
-  enlaceWhatsapp,
-  formatearCelular,
+  formatearContacto,
   formatearSoles,
   NOMBRE_FUNCION_EQUIPO,
   NOMBRE_METODO_PAGO,
@@ -12,13 +11,14 @@ import {
 } from '@grupoes/shared'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
-import { ArrowLeft, Ban, ExternalLink, History, MessageCircle, Plus, Printer, Star, Users } from 'lucide-react'
+import { ArrowLeft, Ban, ExternalLink, History, Plus, Printer, Star, Users } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Can } from '@/components/can'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ContactoPersona } from '@/features/personas/contacto-persona'
 import { HiloComentarios } from '@/features/comentarios/components/hilo-comentarios'
 import { SeccionEntregables } from '@/features/produccion/components/seccion-entregables'
 import { UrgenciaDelTrabajo } from '@/features/produccion/components/urgencias'
@@ -77,7 +77,7 @@ function DetalleTrabajo() {
               <>
                 <h1 className="text-2xl font-semibold tracking-tight">
                   <Link to="/clientes/$id" params={{ id: titular.id }} className="underline-offset-4 hover:underline">
-                    {nombreCompleto(titular) ?? formatearCelular(titular.celular)}
+                    {nombreCompleto(titular) ?? formatearContacto(titular)}
                   </Link>
                 </h1>
                 <p className="text-sm">
@@ -101,7 +101,7 @@ function DetalleTrabajo() {
             ) : (
               titular && (
                 <h1 className="text-2xl font-semibold tracking-tight">
-                  {nombreCompleto(titular) ?? formatearCelular(titular.celular)}
+                  {nombreCompleto(titular) ?? formatearContacto(titular)}
                   {t.integrantes.length > 1 && <span className="text-muted-foreground"> y {t.integrantes.length - 1} más</span>}
                 </h1>
               )
@@ -156,7 +156,7 @@ function DetalleTrabajo() {
                 <div key={i.id} className="flex flex-col gap-2 rounded-lg border p-4">
                   <div className="flex items-center gap-2">
                     <Link to="/clientes/$id" params={{ id: i.id }} className="font-medium underline-offset-4 hover:underline">
-                      {nombreCompleto(i) ?? formatearCelular(i.celular)}
+                      {nombreCompleto(i) ?? formatearContacto(i)}
                     </Link>
                     {i.esTitular && (
                       <Badge variant="secondary" className="gap-1">
@@ -166,14 +166,9 @@ function DetalleTrabajo() {
                     )}
                   </div>
                   <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                    <dt className="text-muted-foreground">Celular</dt>
-                    <dd className="flex items-center gap-1 font-mono whitespace-nowrap">
-                      {formatearCelular(i.celular)}
-                      <Button variant="ghost" size="icon-xs" asChild>
-                        <a href={enlaceWhatsapp(i.celular)} target="_blank" rel="noreferrer" aria-label={`Abrir WhatsApp de ${nombreCompleto(i)}`}>
-                          <MessageCircle />
-                        </a>
-                      </Button>
+                    <dt className="text-muted-foreground">Contacto</dt>
+                    <dd>
+                      <ContactoPersona persona={i} />
                     </dd>
                     <dt className="text-muted-foreground">Documento</dt>
                     <dd>{i.tipoDocumento ? `${NOMBRE_TIPO_DOCUMENTO[i.tipoDocumento]} ${i.numeroDocumento}` : '—'}</dd>

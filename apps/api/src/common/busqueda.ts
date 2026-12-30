@@ -3,8 +3,10 @@ import { Prisma } from '../generated/prisma/client.js';
 /** Escapa los comodines de LIKE para que el texto se busque literal. */
 const escaparLike = (texto: string) => texto.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-export const palabrasDe = (q: string) => q.trim().split(/\s+/).filter(Boolean).slice(0, 6);
-export const digitosDe = (q: string) => q.replace(/\D/g, '');
+/** Palabras de la búsqueda (un «@usuario» se busca sin la @). */
+export const palabrasDe = (q: string) => q.trim().split(/\s+/).map((p) => p.replace(/^@/, '')).filter(Boolean).slice(0, 6);
+/** Dígitos de la búsqueda (los de un «@usuario123» no son de un celular ni de un documento). */
+export const digitosDe = (q: string) => q.replace(/(^|\s)@\S*/g, '').replace(/\D/g, '');
 
 /**
  * Condición SQL: cada palabra debe aparecer (sin distinguir tildes ni mayúsculas)

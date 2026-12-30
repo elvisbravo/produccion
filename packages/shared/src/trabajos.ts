@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { EntregableItem, TurnitinConfig } from './produccion.js'
-import { normalizarCelular } from './celular.js'
+import { camposContacto, exigirContacto } from './celular.js'
 import { TIPOS_DOCUMENTO, validarDocumento, type Opcion, type PersonaResumen, type UsuarioResumen } from './prospectos.js'
 
 // ─── Dinero ─────────────────────────────────────────────────
@@ -626,18 +626,7 @@ export interface ResumenCobranza {
 
 export const integranteDirectoSchema = z
   .object({
-    celular: z
-      .string({ error: 'Ingresa el celular' })
-      .trim()
-      .min(1, 'Ingresa el celular')
-      .transform((v, ctx) => {
-        const n = normalizarCelular(v)
-        if (!n) {
-          ctx.addIssue({ code: 'custom', message: 'Celular no válido (ej. 987 654 321 o +51 987 654 321)' })
-          return z.NEVER
-        }
-        return n
-      }),
+    ...camposContacto,
     nombres: z.string().trim().min(1, 'Ingresa los nombres').max(100),
     apellidos: z.string().trim().min(1, 'Ingresa los apellidos').max(100),
     email: opcional(z.string().trim().toLowerCase().pipe(z.email('Correo no válido').max(150))),
@@ -645,6 +634,7 @@ export const integranteDirectoSchema = z
     numeroDocumento: z.string({ error: 'Ingresa el número de documento' }).trim().toUpperCase().min(1, 'Ingresa el número de documento').max(20),
     esTitular: z.boolean().default(false),
   })
+  .refine(...exigirContacto)
   .superRefine(validarDocumento)
 
 /** La primera actividad del trabajo: arranca en la fecha de inicio a la hora indicada, con su equipo. */
@@ -712,8 +702,10 @@ export const clienteDirectoSchema = z
     })
     const documentos = d.integrantes.map((i) => `${i.tipoDocumento}${i.numeroDocumento}`)
     if (new Set(documentos).size !== documentos.length) ctx.addIssue({ code: 'custom', path: ['integrantes'], message: 'Hay dos integrantes con el mismo documento' })
-    const celulares = d.integrantes.map((i) => i.celular)
+    const celulares = d.integrantes.flatMap((i) => i.celular ?? [])
     if (new Set(celulares).size !== celulares.length) ctx.addIssue({ code: 'custom', path: ['integrantes'], message: 'Hay dos integrantes con el mismo celular' })
+    const usuarios = d.integrantes.flatMap((i) => i.usuarioWhatsapp ?? [])
+    if (new Set(usuarios).size !== usuarios.length) ctx.addIssue({ code: 'custom', path: ['integrantes'], message: 'Hay dos integrantes con el mismo usuario de WhatsApp' })
   })
 export type ClienteDirectoFormulario = z.input<typeof clienteDirectoSchema>
 export type ClienteDirectoDatos = z.output<typeof clienteDirectoSchema>

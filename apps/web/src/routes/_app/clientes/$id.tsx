@@ -1,12 +1,12 @@
-import { enlaceWhatsapp, formatearCelular, NOMBRE_TIPO_DOCUMENTO } from '@grupoes/shared'
+import { formatearContacto, NOMBRE_TIPO_DOCUMENTO } from '@grupoes/shared'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
-import { ArrowLeft, MessageCircle } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ContactoPersona } from '@/features/personas/contacto-persona'
 import { personaQuery } from '@/features/prospectos/api'
 import { trabajosQuery } from '@/features/trabajos/api'
 import { EtiquetasSeguimiento } from '@/features/trabajos/components/insignias'
@@ -41,16 +41,13 @@ function FichaCliente() {
           Trabajos
         </Link>
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{nombreCompleto(p) ?? formatearCelular(p.celular)}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{nombreCompleto(p) ?? formatearContacto(p)}</h1>
           <dl className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-muted-foreground">
-            <div className="flex items-center gap-1">
-              <dt className="sr-only">Celular</dt>
-              <dd className="font-mono">{formatearCelular(p.celular)}</dd>
-              <Button variant="ghost" size="icon-xs" asChild>
-                <a href={enlaceWhatsapp(p.celular)} target="_blank" rel="noreferrer" aria-label="Abrir WhatsApp">
-                  <MessageCircle />
-                </a>
-              </Button>
+            <div>
+              <dt className="sr-only">Contacto</dt>
+              <dd>
+                <ContactoPersona persona={p} />
+              </dd>
             </div>
             {p.tipoDocumento && p.numeroDocumento && (
               <div>

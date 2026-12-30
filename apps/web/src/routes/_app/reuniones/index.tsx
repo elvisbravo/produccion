@@ -1,4 +1,4 @@
-import { diaEnLima, enlaceWhatsapp, formatearCelular, NOMBRE_MODALIDAD, type TareaItem } from '@grupoes/shared'
+import { diaEnLima, formatearContacto, NOMBRE_MODALIDAD, type TareaItem } from '@grupoes/shared'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { CalendarCheck2, CalendarClock, CircleCheck, MessageCircle, Video } from 'lucide-react'
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
+import { EnlaceWhatsapp } from '@/features/personas/enlace-whatsapp'
 import { porAsignarQuery } from '@/features/tareas/api'
 import { DialogoAsignar } from '@/features/tareas/components/dialogo-asignar'
 import { DialogoReprogramar } from '@/features/tareas/components/dialogos-simples'
@@ -84,11 +85,11 @@ function Reunion({ tarea: t }: { tarea: TareaItem }) {
               {contacto && (
                 <p className="flex flex-wrap items-center gap-1.5 text-sm">
                   <span className="font-medium">{nombreCompleto(contacto) ?? 'Cliente sin nombre'}</span>
-                  <span className="font-mono text-xs text-muted-foreground">{formatearCelular(contacto.celular)}</span>
+                  <span className="font-mono text-xs text-muted-foreground">{formatearContacto(contacto)}</span>
                   <Button variant="ghost" size="icon-xs" asChild>
-                    <a href={enlaceWhatsapp(contacto.celular)} target="_blank" rel="noreferrer" aria-label="Abrir WhatsApp del cliente">
+                    <EnlaceWhatsapp persona={contacto} aria-label="Abrir WhatsApp del cliente">
                       <MessageCircle />
-                    </a>
+                    </EnlaceWhatsapp>
                   </Button>
                 </p>
               )}

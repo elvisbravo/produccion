@@ -1,4 +1,4 @@
-import { formatearCelular } from '@grupoes/shared'
+import { formatearContacto } from '@grupoes/shared'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, BriefcaseBusiness } from 'lucide-react'
@@ -64,7 +64,7 @@ function Convertir() {
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">Convertir en cliente</h1>
           <p className="text-sm text-muted-foreground">
-            {nombreCompleto(principal) ?? formatearCelular(principal.celular)} · {p.tipoTrabajo.nombre}
+            {nombreCompleto(principal) ?? formatearContacto(principal)} · {p.tipoTrabajo.nombre}
           </p>
         </div>
       </div>

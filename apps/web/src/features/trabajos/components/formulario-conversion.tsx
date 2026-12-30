@@ -4,7 +4,6 @@ import {
   convertirProspectoSchema,
   deCentimos,
   diaEnLima,
-  formatearCelular,
   formatearSoles,
   METODOS_PAGO,
   NOMBRE_METODO_PAGO,
@@ -16,6 +15,8 @@ import {
   type ConvertirProspectoFormulario,
   type ProspectoDetalle,
   type TrabajoDetalle,
+  formatearContacto,
+  type MedioContacto,
 } from '@grupoes/shared'
 import { AlertCircle, CircleCheck, CircleX, Loader2, Plus, Trash2, Wand2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -173,7 +174,7 @@ export function FormularioConversion({ prospecto, niveles, maxIntegrantes, onCon
                     return (
                       <Label key={c.id} className="flex items-center gap-2 font-normal">
                         <Checkbox checked={incluido} disabled={lleno} onCheckedChange={(v) => alternarIntegrante(c, v === true)} />
-                        {nombreCompleto(c) ?? formatearCelular(c.celular)}
+                        {nombreCompleto(c) ?? formatearContacto(c)}
                       </Label>
                     )
                   })}
@@ -181,7 +182,7 @@ export function FormularioConversion({ prospecto, niveles, maxIntegrantes, onCon
               )}
               <RadioGroup value={String(titular)} onValueChange={(v) => marcarTitular(Number(v))} className="flex flex-col gap-4">
                 {integrantes.fields.map((f, i) => (
-                  <FilaIntegrante key={f.id} indice={i} celular={prospecto.contactos.find((c) => c.id === f.personaId)?.celular ?? ''} />
+                  <FilaIntegrante key={f.id} indice={i} persona={prospecto.contactos.find((c) => c.id === f.personaId)} />
                 ))}
               </RadioGroup>
               {(e.integrantes?.root?.message ?? e.integrantes?.message) && (
@@ -476,7 +477,7 @@ export function FormularioConversion({ prospecto, niveles, maxIntegrantes, onCon
   )
 }
 
-function FilaIntegrante({ indice, celular }: { indice: number; celular: string }) {
+function FilaIntegrante({ indice, persona }: { indice: number; persona: MedioContacto | undefined }) {
   const { register, control, setValue, formState } = useFormContext<ConvertirProspectoFormulario>()
   const errores = formState.errors.integrantes?.[indice]
   const id = (n: string) => `int-${indice}-${n}`
@@ -489,7 +490,7 @@ function FilaIntegrante({ indice, celular }: { indice: number; celular: string }
           <RadioGroupItem value={String(indice)} id={id('titular')} />
           Titular (firma el contrato)
         </Label>
-        <span className="ml-auto font-mono text-sm text-muted-foreground">{formatearCelular(celular)}</span>
+        <span className="ml-auto font-mono text-sm text-muted-foreground">{persona && formatearContacto(persona)}</span>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field data-invalid={Boolean(errores?.nombres)}>

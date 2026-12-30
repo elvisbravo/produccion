@@ -26,7 +26,7 @@ import { contieneDigitos, contieneTodas, digitosDe, MAX_COINCIDENCIAS, palabrasD
 import { siguienteCodigo } from '../common/correlativo.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PermisosService } from '../permisos/permisos.service.js';
-import { PersonasService } from '../personas/personas.service.js';
+import { CAMPOS_PERSONA, PersonasService } from '../personas/personas.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificacionesService } from '../notificaciones/notificaciones.service.js';
 import { ProduccionService } from '../produccion/produccion.service.js';
@@ -118,7 +118,7 @@ export class TrabajosService {
     const id = await this.prisma.$transaction((tx) =>
       this.crearTrabajoDeProspectoTx(
         tx,
-        { prospectoId, prospecto, celulares: new Map(prospecto.contactos.map((c) => [c.personaId, c.persona.celular])), ganadaId: ganada.id, datos, pagos: datos.pagoInicial ? [datos.pagoInicial] : [] },
+        { prospectoId, prospecto, ganadaId: ganada.id, datos, pagos: datos.pagoInicial ? [datos.pagoInicial] : [] },
         actor,
       ),
     );
@@ -133,7 +133,6 @@ export class TrabajosService {
     p: {
       prospectoId: string;
       prospecto: { codigo: string; etapaId: string; tipoTrabajoId: string; titulo: string | null; prioridadId: string; observaciones: string | null; detalles: string | null; tipoTrabajo: { diasGarantia: number } };
-      celulares: Map<string, string>;
       ganadaId: string;
       datos: Omit<ConvertirProspectoDatos, 'contrato'> & { contrato?: ConvertirProspectoDatos['contrato'] };
       pagos: PagoDatos[];
@@ -154,7 +153,6 @@ export class TrabajosService {
       await this.personas.resolver(
         tx,
         {
-          celular: p.celulares.get(i.personaId)!,
           nombres: i.nombres,
           apellidos: i.apellidos,
           email: i.email,
@@ -163,6 +161,7 @@ export class TrabajosService {
           esPrincipal: i.esTitular,
         },
         actor.usuarioId,
+        i.personaId,
       );
     }
 
@@ -339,7 +338,7 @@ export class TrabajosService {
     }
   }
 
-  /** Código, título o nombre/celular/documento de un integrante (sin distinguir tildes). */
+  /** Código, título o nombre/celular/usuario de WhatsApp/documento de un integrante (sin distinguir tildes). */
   private async idsQueCoinciden(q: string): Promise<string[]> {
     const palabras = palabrasDe(q);
     const digitos = digitosDe(q);
@@ -353,7 +352,7 @@ export class TrabajosService {
         OR EXISTS (
           SELECT 1 FROM trabajo_integrante ti JOIN persona pe ON pe.id = ti.persona_id
           WHERE ti.trabajo_id = t.id AND (
-            ${contieneTodas([Prisma.sql`pe.nombres`, Prisma.sql`pe.apellidos`], palabras)}
+            ${contieneTodas([Prisma.sql`pe.nombres`, Prisma.sql`pe.apellidos`, Prisma.sql`pe.usuario_whatsapp`], palabras)}
             OR ${contieneDigitos(Prisma.sql`pe.celular`, digitos)}
             OR ${contieneDigitos(Prisma.sql`pe.numero_documento`, digitos)}
           )
@@ -603,7 +602,7 @@ export class TrabajosService {
             id: true,
             codigo: true,
             tipoTrabajo: { select: { nombre: true } },
-            integrantes: { where: { esTitular: true }, select: { persona: { select: { id: true, celular: true, nombres: true, apellidos: true, email: true, tipoDocumento: true, numeroDocumento: true } } } },
+            integrantes: { where: { esTitular: true }, select: { persona: { select: CAMPOS_PERSONA } } },
           },
         },
       },

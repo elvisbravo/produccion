@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   formatearCelular,
+  formatearContacto,
   MAX_CONTACTOS,
   crearProspectoSchema,
   diaEnLima,
@@ -40,6 +41,7 @@ import { ContactoFila } from './contacto-fila'
 
 const contactoVacio = (esPrincipal: boolean) => ({
   celular: '',
+  usuarioWhatsapp: '',
   nombres: '',
   apellidos: '',
   email: '',
@@ -52,7 +54,8 @@ const contactoVacio = (esPrincipal: boolean) => ({
 export function valoresDesdeDetalle(p: ProspectoDetalle): ProspectoFormulario {
   return {
     contactos: p.contactos.map((c) => ({
-      celular: formatearCelular(c.celular),
+      celular: c.celular ? formatearCelular(c.celular) : '',
+      usuarioWhatsapp: c.usuarioWhatsapp ? `@${c.usuarioWhatsapp}` : '',
       nombres: c.nombres ?? '',
       apellidos: c.apellidos ?? '',
       email: c.email ?? '',
@@ -91,7 +94,7 @@ export function FormularioProspecto({ catalogos, prospecto, onGuardado, onCancel
   const [etiquetas, setEtiquetas] = useState({
     universidad: prospecto?.universidad?.nombre,
     carrera: prospecto?.carrera?.nombre,
-    referidoPor: prospecto?.referidoPor ? (nombreCompleto(prospecto.referidoPor) ?? formatearCelular(prospecto.referidoPor.celular)) : undefined,
+    referidoPor: prospecto?.referidoPor ? (nombreCompleto(prospecto.referidoPor) ?? formatearContacto(prospecto.referidoPor)) : undefined,
   })
 
   const puedeProgramar = usePermiso('tareas.crear')
@@ -172,7 +175,7 @@ export function FormularioProspecto({ catalogos, prospecto, onGuardado, onCancel
                 <div className="space-y-1.5">
                   <CardTitle>Contactos</CardTitle>
                   <CardDescription>
-                    Quienes realizan el trabajo. Solo el celular es obligatorio
+                    Quienes realizan el trabajo. Solo es obligatorio el celular o el usuario de WhatsApp
                     {tipo ? ` · ${tipo.nombre}: hasta ${tipo.maxIntegrantes} ${tipo.maxIntegrantes === 1 ? 'integrante' : 'integrantes'}` : ''}.
                   </CardDescription>
                 </div>
@@ -393,11 +396,11 @@ export function FormularioProspecto({ catalogos, prospecto, onGuardado, onCancel
                         buscar={async (q, signal) =>
                           (await buscarPersonas(q, signal)).map((p) => ({
                             id: p.id,
-                            nombre: nombreCompleto(p) ?? formatearCelular(p.celular),
-                            detalle: formatearCelular(p.celular),
+                            nombre: nombreCompleto(p) ?? formatearContacto(p),
+                            detalle: formatearContacto(p),
                           }))
                         }
-                        placeholder={esReferido ? 'Buscar por nombre o celular…' : 'Solo si el origen es Referido'}
+                        placeholder={esReferido ? 'Buscar por nombre, celular o usuario…' : 'Solo si el origen es Referido'}
                         invalido={Boolean(e.referidoPorId)}
                       />
                     )}

@@ -1,4 +1,4 @@
-import { enlaceWhatsapp, formatearCelular, formatearSoles } from '@grupoes/shared'
+import { formatearContacto, formatearSoles } from '@grupoes/shared'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { MessageCircle, Wallet } from 'lucide-react'
@@ -8,6 +8,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { EnlaceWhatsapp } from '@/features/personas/enlace-whatsapp'
 import { cobranzaQuery } from '@/features/trabajos/api'
 import { InsigniaEstadoCuota } from '@/features/trabajos/components/insignias'
 import { diasHasta, formatearFecha, nombreCompleto } from '@/lib/formato'
@@ -97,7 +98,7 @@ function Cobranza() {
                     <TableCell>
                       <div className="flex flex-col">
                         <span>{nombreCompleto(q.titular) ?? '—'}</span>
-                        {q.titular && <span className="font-mono text-xs text-muted-foreground">{formatearCelular(q.titular.celular)}</span>}
+                        {q.titular && <span className="font-mono text-xs text-muted-foreground">{formatearContacto(q.titular)}</span>}
                       </div>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
@@ -113,17 +114,13 @@ function Cobranza() {
                     <TableCell>
                       {q.titular && (
                         <Button variant="ghost" size="icon-sm" asChild>
-                          <a
-                            href={enlaceWhatsapp(
-                              q.titular.celular,
-                              `Hola ${q.titular.nombres ?? ''}, te recordamos que la cuota ${q.numero} de tu trabajo ${q.trabajo.codigo} (${formatearSoles(q.saldo)}) vence el ${formatearFecha(q.vencimiento)}.`,
-                            )}
-                            target="_blank"
-                            rel="noreferrer"
-                            aria-label={`Enviar recordatorio por WhatsApp a ${nombreCompleto(q.titular) ?? q.titular.celular}`}
+                          <EnlaceWhatsapp
+                            persona={q.titular}
+                            mensaje={`Hola ${q.titular.nombres ?? ''}, te recordamos que la cuota ${q.numero} de tu trabajo ${q.trabajo.codigo} (${formatearSoles(q.saldo)}) vence el ${formatearFecha(q.vencimiento)}.`}
+                            aria-label={`Enviar recordatorio por WhatsApp a ${nombreCompleto(q.titular) ?? formatearContacto(q.titular)}`}
                           >
                             <MessageCircle />
-                          </a>
+                          </EnlaceWhatsapp>
                         </Button>
                       )}
                     </TableCell>

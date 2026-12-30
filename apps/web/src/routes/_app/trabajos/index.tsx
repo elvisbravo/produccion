@@ -1,4 +1,4 @@
-import { diaEnLima, formatearCelular, formatearSoles, NOMBRE_SEGUIMIENTO, SEGUIMIENTOS } from '@grupoes/shared'
+import { diaEnLima, formatearContacto, formatearSoles, NOMBRE_SEGUIMIENTO, SEGUIMIENTOS } from '@grupoes/shared'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { BriefcaseBusiness, ChevronLeft, ChevronRight, Info, Search } from 'lucide-react'
@@ -200,7 +200,7 @@ function ListadoTrabajos() {
                                   {nombreCompleto(t.titular) ?? '—'}
                                   {t.totalIntegrantes > 1 && <span className="text-muted-foreground"> +{t.totalIntegrantes - 1}</span>}
                                 </span>
-                                {t.titular && <span className="font-mono text-xs text-muted-foreground">{formatearCelular(t.titular.celular)}</span>}
+                                {t.titular && <span className="font-mono text-xs text-muted-foreground">{formatearContacto(t.titular)}</span>}
                               </>
                             )}
                           </div>
