@@ -90,10 +90,18 @@ export type EntregarFormulario = z.input<typeof entregarSchema>
 export type EntregarDatos = z.output<typeof entregarSchema>
 
 export const respuestaClienteSchema = z
-  .object({ conforme: z.boolean(), observaciones: texto(3000) })
+  .object({ conforme: z.boolean(), observaciones: texto(3000), seCobra: z.boolean().optional() })
   .refine((r) => r.conforme || Boolean(r.observaciones), { message: 'Escribe lo que observó el cliente', path: ['observaciones'] })
 export type RespuestaClienteFormulario = z.input<typeof respuestaClienteSchema>
 export type RespuestaClienteDatos = z.output<typeof respuestaClienteSchema>
+
+/** El cliente vuelve con observaciones (del asesor o del jurado) sobre un entregable que ya estaba cerrado. */
+export const observacionPosteriorSchema = z.object({
+  observaciones: z.string({ error: 'Escribe lo que observó el cliente' }).trim().min(1, 'Escribe lo que observó el cliente').max(3000, 'Máximo 3000 caracteres'),
+  seCobra: z.boolean().optional(),
+})
+export type ObservacionPosteriorFormulario = z.input<typeof observacionPosteriorSchema>
+export type ObservacionPosteriorDatos = z.output<typeof observacionPosteriorSchema>
 
 export const ordenColaSchema = z.object({ tareaIds: z.array(z.uuid()).min(1) })
 

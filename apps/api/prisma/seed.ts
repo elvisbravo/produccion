@@ -149,14 +149,14 @@ async function main() {
  * administrador desde el sistema no se pisan.
  */
 async function sembrarCatalogos() {
-  // Días de garantía provisionales: GRUPO ES definirá los valores reales.
+  // Garantías iniciales: se ajustan en Catálogos.
   const tiposTrabajo = [
-    { nombre: 'Tesis', maxIntegrantes: 2, diasGarantia: 30, orden: 1 },
-    { nombre: 'Plan de tesis', maxIntegrantes: 2, diasGarantia: 15, orden: 2 },
-    { nombre: 'Trabajo de investigación (bachiller)', maxIntegrantes: 2, diasGarantia: 15, orden: 3 },
-    { nombre: 'Artículo científico', maxIntegrantes: 5, diasGarantia: 30, orden: 4 },
-    { nombre: 'Monografía', maxIntegrantes: 3, diasGarantia: 15, orden: 5 },
-    { nombre: 'Trabajo de suficiencia profesional', maxIntegrantes: 1, diasGarantia: 30, orden: 6 },
+    { nombre: 'Tesis', maxIntegrantes: 2, garantia: 'hasta_aprobacion' as const, mesesSinRespuesta: 6, orden: 1 },
+    { nombre: 'Plan de tesis', maxIntegrantes: 2, garantia: 'hasta_aprobacion' as const, mesesSinRespuesta: 6, orden: 2 },
+    { nombre: 'Trabajo de investigación (bachiller)', maxIntegrantes: 2, garantia: 'hasta_aprobacion' as const, mesesSinRespuesta: 6, orden: 3 },
+    { nombre: 'Artículo científico', maxIntegrantes: 5, garantia: 'por_dias' as const, diasGarantia: 30, orden: 4 },
+    { nombre: 'Monografía', maxIntegrantes: 3, garantia: 'por_dias' as const, diasGarantia: 15, orden: 5 },
+    { nombre: 'Trabajo de suficiencia profesional', maxIntegrantes: 1, garantia: 'hasta_aprobacion' as const, mesesSinRespuesta: 6, orden: 6 },
   ];
   // Se administran en Catálogos: solo se cargan en una base nueva (si no, uno renombrado volvería a aparecer en cada actualización).
   if ((await prisma.tipoTrabajo.count()) === 0) await prisma.tipoTrabajo.createMany({ data: tiposTrabajo });

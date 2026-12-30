@@ -39,6 +39,7 @@ export function InsigniaEstadoCuota({ estado, className }: { estado: EstadoCuota
 /** Amarillo entregado, celeste abordándose, verde programado, rojo urgente, gris pendiente de pago. */
 export const ESTILO_SEGUIMIENTO: Record<Seguimiento, string> = {
   entregado: 'border-yellow-400 bg-yellow-200 text-yellow-950 dark:border-yellow-600 dark:bg-yellow-800/60 dark:text-yellow-50',
+  por_aprobar: 'border-teal-400 bg-teal-200 text-teal-950 dark:border-teal-700 dark:bg-teal-900/60 dark:text-teal-50',
   urgente: 'border-red-400 bg-red-200 text-red-950 dark:border-red-700 dark:bg-red-900/60 dark:text-red-50',
   pendiente_pago: 'border-zinc-400 bg-zinc-300 text-zinc-900 dark:border-zinc-500 dark:bg-zinc-600 dark:text-zinc-50',
   turnitin: 'border-fuchsia-400 bg-fuchsia-200 text-fuchsia-950 dark:border-fuchsia-700 dark:bg-fuchsia-900/60 dark:text-fuchsia-50',

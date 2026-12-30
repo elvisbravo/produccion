@@ -43,7 +43,7 @@ export class EntregasService {
         where: { eliminadoEn: null, estado: { notIn: ['finalizado', 'cancelado'] }, ...(await this.trabajos.filtroVisibles(usuarioId)) },
         include: {
           ...INCLUIR_LISTADO,
-          entregables: { select: { estado: true } },
+          entregables: { select: { ...INCLUIR_LISTADO.entregables.select, estado: true } },
           prospecto: { select: { responsable: { select: CAMPOS_USUARIO } } },
           tareas: {
             where: { estado: { in: ['pendiente', 'en_proceso'] } },

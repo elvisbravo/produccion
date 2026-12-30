@@ -43,6 +43,7 @@ describe('seguimientoDe', () => {
   it('entregado y cancelado cierran el trabajo: no hay urgencia que valga, pero el pago pendiente sí se avisa', () => {
     expect(seguimientoDe({ estado: 'finalizado', urgente: true, pendientePago: true })).toEqual({ principal: 'entregado', etiquetas: ['pendiente_pago'] })
     expect(seguimientoDe({ estado: 'finalizado', urgente: false, pendientePago: false })).toEqual({ principal: 'entregado', etiquetas: [] })
+    expect(seguimientoDe({ estado: 'finalizado', urgente: false, pendientePago: true, porAprobar: true })).toEqual({ principal: 'por_aprobar', etiquetas: ['pendiente_pago'] })
     expect(seguimientoDe({ estado: 'cancelado', urgente: true, pendientePago: true })).toEqual({ principal: 'cancelado', etiquetas: [] })
   })
 

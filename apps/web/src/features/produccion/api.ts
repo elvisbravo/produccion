@@ -4,6 +4,7 @@ import type {
   EntregableDatos,
   EntregarDatos,
   OmitirTurnitinDatos,
+  ObservacionPosteriorDatos,
   RespuestaClienteDatos,
   ResultadoTurnitinDatos,
   RevisarEntregableDatos,
@@ -75,6 +76,9 @@ export const useEntregar = (id: string) => useAccion((datos: EntregarDatos) => a
 
 export const useRespuestaCliente = (id: string) =>
   useAccion((datos: RespuestaClienteDatos) => api<TrabajoDetalle>(`/entregables/${id}/respuesta-cliente`, { method: 'POST', body: datos }))
+
+export const useObservacionPosterior = (id: string) =>
+  useAccion((datos: ObservacionPosteriorDatos) => api<TrabajoDetalle>(`/entregables/${id}/observacion-posterior`, { method: 'POST', body: datos }))
 
 export function useReordenarCola(usuarioId: string) {
   const refrescar = useRefrescar()

@@ -12,6 +12,7 @@ import {
   type EntregableItem,
   type EntregaItem,
   type EntregarDatos,
+  type ObservacionPosteriorDatos,
   type OmitirTurnitinDatos,
   type PlanTarea,
   type VistaPreviaInicio,
@@ -740,13 +741,8 @@ export class ProduccionService {
         });
       }
       await tx.entregable.update({ where: { id: entregableId }, data: { estado: datos.conforme ? 'cerrado' : 'observado_cliente' } });
-      // Con observaciones, no se programa nada todavía: primero pasan por una valoración (tiempo, lista y hora de entrega).
-      if (!datos.conforme) {
-        const ronda = (await tx.observacionCliente.count({ where: { entregableId } })) + 1;
-        await tx.observacionCliente.create({ data: { trabajoId: e.trabajoId, entregableId, ronda, observaciones: datos.observaciones!, creadaPorId: actor.usuarioId } });
-      }
-      if (!datos.conforme) fuera = diasFueraDeGarantia(garantiaDeTrabajo(await tx.trabajo.findUniqueOrThrow({ where: { id: e.trabajoId }, select: SELECCION_GARANTIA })), diaEnLima());
-      await this.evento(tx, e.trabajoId, `${e.nombre}: ${datos.conforme ? 'el cliente dio su conformidad' : `el cliente dejó observaciones${fuera ? ' (fuera de garantía)' : ''}`}`, actor);
+      if (datos.conforme) await this.evento(tx, e.trabajoId, `${e.nombre}: el cliente dio su conformidad`, actor);
+      else fuera = await this.crearObservacion(tx, e, datos.observaciones!, datos.seCobra ?? false, 'el cliente dejó observaciones', actor);
 
       // Cerrado el entregable final (y todos los demás), el trabajo termina.
       if (datos.conforme) {
@@ -758,15 +754,53 @@ export class ProduccionService {
         }
       }
     });
-    if (!datos.conforme) {
-      // Cualquiera que pueda valorar (menos la asistente administrativa) puede tomarla.
-      const e = await this.entregable(this.prisma, entregableId);
-      await this.notificaciones.notificar(
-        await this.notificaciones.conPermiso('observaciones.valorar'),
-        { tipo: 'observacion.por_valorar', titulo: `El cliente observó ${e.nombre} (${e.trabajo.codigo}): falta valorarlo`, mensaje: `${fuera ? 'Fuera de garantía. ' : ''}${datos.observaciones ?? ''}` || null, enlace: '/observaciones' },
-        actor.usuarioId,
-      );
-    }
+    if (!datos.conforme) await this.avisarObservacion(entregableId, datos.observaciones!, fuera, actor);
+  }
+
+  /**
+   * El cliente vuelve con observaciones (del asesor o del jurado) sobre un entregable ya cerrado: se reabre, y con él el
+   * trabajo, y sigue el mismo camino que cualquier observación (valorar, confirmar con el cliente y programar).
+   */
+  async observacionPosterior(entregableId: string, datos: ObservacionPosteriorDatos, actor: ActorProduccion): Promise<void> {
+    const fuera = await this.prisma.$transaction(async (tx) => {
+      const e = await this.entregable(tx, entregableId);
+      if (e.estado !== 'cerrado') throw new BadRequestException('El entregable sigue abierto: registra la respuesta del cliente');
+      if (e.trabajo.estado === 'cancelado') throw new BadRequestException('El trabajo está cancelado');
+      if (e.trabajo.estado === 'suspendido') throw new BadRequestException('El trabajo está en espera del cliente: reanúdalo primero');
+      // La condición evita que dos personas lo reabran a la vez.
+      const { count } = await tx.entregable.updateMany({ where: { id: entregableId, estado: 'cerrado' }, data: { estado: 'observado_cliente' } });
+      if (!count) throw new ConflictException('Alguien ya registró una observación sobre este entregable');
+      const fuera = await this.crearObservacion(tx, e, datos.observaciones, datos.seCobra ?? false, 'el cliente volvió con observaciones después de cerrarlo', actor);
+      if (e.trabajo.estado === 'finalizado') {
+        await tx.trabajo.update({ where: { id: e.trabajoId }, data: { estado: 'en_proceso' } });
+        await this.evento(tx, e.trabajoId, 'El trabajo se reabrió para atender las observaciones', actor, 'estado');
+      }
+      return fuera;
+    });
+    await this.avisarObservacion(entregableId, datos.observaciones, fuera, actor);
+  }
+
+  /**
+   * Con observaciones no se programa nada todavía: primero pasan por una valoración (tiempo, lista y hora de entrega).
+   * Devuelve cuántos días pasaron desde que terminó la garantía (0 si está cubierta).
+   */
+  private async crearObservacion(tx: Tx, e: { id: string; trabajoId: string; nombre: string }, observaciones: string, seCobra: boolean, detalle: string, actor: ActorProduccion): Promise<number> {
+    const fuera = diasFueraDeGarantia(garantiaDeTrabajo(await tx.trabajo.findUniqueOrThrow({ where: { id: e.trabajoId }, select: SELECCION_GARANTIA })), diaEnLima());
+    const ronda = (await tx.observacionCliente.count({ where: { entregableId: e.id } })) + 1;
+    await tx.observacionCliente.create({ data: { trabajoId: e.trabajoId, entregableId: e.id, ronda, observaciones, seCobra, creadaPorId: actor.usuarioId } });
+    const marcas = [fuera && 'fuera de garantía', seCobra && 'se cobra aparte'].filter(Boolean).join(', ');
+    await this.evento(tx, e.trabajoId, `${e.nombre}: ${detalle}${marcas ? ` (${marcas})` : ''}`, actor);
+    return fuera;
+  }
+
+  /** Cualquiera que pueda valorar (menos la asistente administrativa) puede tomarla. */
+  private async avisarObservacion(entregableId: string, observaciones: string, fuera: number, actor: ActorProduccion): Promise<void> {
+    const e = await this.entregable(this.prisma, entregableId);
+    await this.notificaciones.notificar(
+      await this.notificaciones.conPermiso('observaciones.valorar'),
+      { tipo: 'observacion.por_valorar', titulo: `El cliente observó ${e.nombre} (${e.trabajo.codigo}): falta valorarlo`, mensaje: `${fuera ? 'Fuera de garantía. ' : ''}${observaciones}`, enlace: '/observaciones' },
+      actor.usuarioId,
+    );
   }
 
   private evento(tx: Tx, trabajoId: string, detalle: string, actor: ActorProduccion, tipo: 'entregable' | 'estado' = 'entregable') {

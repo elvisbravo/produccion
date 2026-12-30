@@ -574,6 +574,9 @@ describe('Observaciones del cliente: valoración, confirmación y programación 
 
   it('la garantía corre desde la primera entrega final y marca las observaciones que llegan después, sin impedirlas', async () => {
     const ver = async () => (await http().get(`/api/trabajos/${trabajo.id}`).set(como('ana')).expect(200)).body as TrabajoDetalle;
+    // Una tesis nueva se atiende hasta que la aprueben
+    expect((await ver()).garantia).toMatchObject({ tipo: 'hasta_aprobacion', mesesSinRespuesta: 6, hasta: null });
+    await prisma.contrato.update({ where: { trabajoId: trabajo.id }, data: { garantia: 'por_dias', diasGarantia: 30, mesesSinRespuesta: 0 } });
     // Sin entrega final todavía no corre
     const { dias, hasta } = (await ver()).garantia!;
     expect(dias).toBeGreaterThan(0);
@@ -584,7 +587,7 @@ describe('Observaciones del cliente: valoración, confirmación y programación 
     await prisma.entregable.update({ where: { id: final.id }, data: { estado: 'entregado' } });
     // La segunda entrega (una corrección) no renueva el plazo
     await prisma.entregaCliente.createMany({ data: [haceDias(dias + 2), haceDias(1)].map((fecha) => ({ entregableId: final.id, enviadoPorId: ids.ana, canal: 'whatsapp', fecha })) });
-    expect((await ver()).garantia).toEqual({ dias, hasta: sumarDias(hoy, -2) });
+    expect((await ver()).garantia).toMatchObject({ dias, hasta: sumarDias(hoy, -2) });
 
     await http().post(`/api/entregables/${final.id}/respuesta-cliente`).set(como('ana')).send({ conforme: false, observaciones: 'El jurado pide cambios' }).expect(201);
     const o = (await abiertas('ana')).find((x) => x.entregable.id === final.id)!;
@@ -594,9 +597,68 @@ describe('Observaciones del cliente: valoración, confirmación y programación 
     // Un contrato sin garantía no la menciona ni marca nada
     const imprimir = async () => ((await http().get(`/api/documentos/contrato/${trabajo.id}`).set(como('ana')).expect(200)).body as { texto: string }).texto;
     expect(await imprimir()).toContain(`durante ${dias} días calendario`);
-    await prisma.contrato.update({ where: { trabajoId: trabajo.id }, data: { diasGarantia: 0 } });
+    await prisma.contrato.update({ where: { trabajoId: trabajo.id }, data: { garantia: 'sin_garantia', diasGarantia: 0 } });
     expect((await ver()).garantia).toBeNull();
     expect((await abiertas('ana')).every((x) => x.diasFueraDeGarantia === 0)).toBe(true);
     expect(await imprimir()).not.toMatch(/garantía|0 días/);
+  });
+
+  it('hasta la aprobación: tras la conformidad espera al jurado, admite observaciones posteriores y termina al aprobarse', async () => {
+    const ver = async () => (await http().get(`/api/trabajos/${trabajo.id}`).set(como('ana')).expect(200)).body as TrabajoDetalle;
+    const enEspera = async () => ((await http().get(`/api/trabajos?seguimiento=por_aprobar&q=${trabajo.codigo}`).set(como('ana')).expect(200)).body as { total: number }).total;
+    const entregados = async () => ((await http().get(`/api/trabajos?seguimiento=entregado&q=${trabajo.codigo}`).set(como('ana')).expect(200)).body as { total: number }).total;
+    const aprobar = (fecha: string, estado: number) => http().post(`/api/trabajos/${trabajo.id}/aprobacion`).set(como('ana')).send({ fecha, nota: 'Por unanimidad' }).expect(estado);
+    const conforme = () => http().post(`/api/entregables/${final.id}/respuesta-cliente`).set(como('ana')).send({ conforme: true }).expect(201);
+    const posterior = (datos: object, estado = 201) => http().post(`/api/entregables/${final.id}/observacion-posterior`).set(como('ana')).send(datos).expect(estado);
+
+    const final = await prisma.entregable.findFirstOrThrow({ where: { trabajoId: trabajo.id, esFinal: true } });
+    await prisma.contrato.update({ where: { trabajoId: trabajo.id }, data: { garantia: 'hasta_aprobacion', diasGarantia: 0, mesesSinRespuesta: 6 } });
+    await prisma.observacionCliente.updateMany({ where: { trabajoId: trabajo.id }, data: { estado: 'resuelta' } });
+    await prisma.entregable.updateMany({ where: { trabajoId: trabajo.id, id: { not: final.id } }, data: { estado: 'cerrado' } });
+    await prisma.entregable.update({ where: { id: final.id }, data: { estado: 'entregado' } });
+
+    // Mientras no esté cerrado no se aprueba ni admite una observación posterior
+    await aprobar(hoy, 400);
+    await posterior({ observaciones: 'Cambios' }, 400);
+    await conforme();
+    let t = await ver();
+    expect(t).toMatchObject({ estado: 'finalizado', porAprobar: true, aprobacion: null, seguimiento: { principal: 'por_aprobar' }, garantia: { porAprobacion: false } });
+    expect(t.garantia!.hasta! > hoy).toBe(true);
+    expect([await enEspera(), await entregados()]).toEqual([1, 0]);
+    const contrato = ((await http().get(`/api/documentos/contrato/${trabajo.id}`).set(como('ana')).expect(200)).body as { texto: string }).texto;
+    expect(contrato).toMatch(/hasta la aprobación final[^]*no responde durante 6 meses/);
+
+    // El jurado observa: se reabre el entregable y el trabajo, y la conformidad anterior queda en el historial
+    await posterior({ observaciones: '' }, 400);
+    await http().post(`/api/entregables/${final.id}/observacion-posterior`).set(como('aux1')).send({ observaciones: 'x' }).expect(403);
+    await posterior({ observaciones: 'El jurado pide ampliar la discusión' });
+    await posterior({ observaciones: 'Repetida' }, 400);
+    t = await ver();
+    expect(t).toMatchObject({ estado: 'en_proceso', porAprobar: false, garantia: { hasta: null } });
+    const e = t.entregables.find((x) => x.id === final.id)!;
+    expect(e.estado).toBe('observado_cliente');
+    expect(e.entregas.some((x) => x.respuesta === 'conforme')).toBe(true);
+    const o = (await abiertas('ana')).find((x) => x.entregable.id === final.id)!;
+    expect(o).toMatchObject({ estado: 'por_valorar', diasFueraDeGarantia: 0, seCobra: false });
+
+    // Corregido y conforme otra vez: ahora sí lo aprueban
+    await prisma.observacionCliente.update({ where: { id: o.id }, data: { estado: 'resuelta' } });
+    await prisma.entregable.update({ where: { id: final.id }, data: { estado: 'entregado' } });
+    await conforme();
+    await aprobar(sumarDias(hoy, 1), 400);
+    await http().post(`/api/trabajos/${trabajo.id}/aprobacion`).set(como('aux1')).send({ fecha: hoy }).expect(403);
+    await aprobar(hoy, 200);
+    await aprobar(hoy, 409);
+    expect(await ver()).toMatchObject({ porAprobar: false, seguimiento: { principal: 'entregado' }, aprobacion: { fecha: hoy, nota: 'Por unanimidad' }, garantia: { hasta: hoy, porAprobacion: true } });
+    expect([await enEspera(), await entregados()]).toEqual([0, 1]);
+
+    // Por error: se anula y vuelve a esperar
+    await http().delete(`/api/trabajos/${trabajo.id}/aprobacion`).set(como('ana')).expect(200);
+    expect(await enEspera()).toBe(1);
+
+    // Aprobado en una fecha pasada: lo que llegue hoy está fuera de garantía y se marca que se cobra
+    await prisma.trabajo.update({ where: { id: trabajo.id }, data: { aprobadoEn: new Date(`${sumarDias(hoy, -5)}T00:00:00Z`) } });
+    await posterior({ observaciones: 'Quiere otro capítulo', seCobra: true });
+    expect((await abiertas('ana')).find((x) => x.entregable.id === final.id)).toMatchObject({ diasFueraDeGarantia: 5, seCobra: true });
   });
 });

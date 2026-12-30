@@ -2,7 +2,7 @@ import { diaEnLima, seguimientoDe } from '@grupoes/shared';
 import type { AdicionalItem, ContratoDetalle, MiembroEquipo, PagoDetalle, TrabajoDetalle, TrabajoListadoItem } from '@grupoes/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 import { CAMPOS_PERSONA } from '../personas/personas.service.js';
-import { garantiaDeTrabajo, SELECCION_GARANTIA } from './garantia.js';
+import { esperaAprobacion, garantiaDeTrabajo, SELECCION_GARANTIA } from './garantia.js';
 import { centimosDe, detalleCuota, resumenCuenta, type CuotaCalculo } from './cuenta.js';
 
 const CAMPOS_USUARIO = { id: true, nombres: true, apellidos: true } as const;
@@ -23,12 +23,16 @@ export const INCLUIR_LISTADO = {
   integrantes: { orderBy: [{ esTitular: 'desc' }, { orden: 'asc' }], select: { esTitular: true, persona: { select: CAMPOS_PERSONA } } },
   equipo: { where: { hasta: null }, include: { usuario: { select: CAMPOS_USUARIO } } },
   contrato: { include: { cuotas: INCLUIR_CUOTAS } },
+  entregables: SELECCION_GARANTIA.entregables,
+  observacionesCliente: SELECCION_GARANTIA.observacionesCliente,
   _count: { select: { entregables: { where: { estado: 'en_turnitin' } }, valoraciones: true } },
 } as const satisfies Prisma.TrabajoInclude;
 
 export const INCLUIR_DETALLE = {
   prospecto: { select: { id: true, codigo: true, clienteDirecto: true } },
   entregables: SELECCION_GARANTIA.entregables,
+  observacionesCliente: SELECCION_GARANTIA.observacionesCliente,
+  aprobacionPor: { select: CAMPOS_USUARIO },
   proveedor: { select: { id: true, nombres: true, apellidos: true } },
   actividadPlan: { select: { nombre: true } },
   tipoTrabajo: { select: { id: true, nombre: true } },
@@ -96,7 +100,8 @@ export function aListado(t: TrabajoListado, verMontos: boolean, hoy: string): Tr
     carrera: t.carrera?.nombre ?? null,
     prioridad: { nombre: t.prioridad.nombre, color: t.prioridad.color },
     estado: t.estado,
-    seguimiento: seguimientoDe({ estado: t.estado, urgente: t.prioridad.permiteInsercionUrgente, pendientePago: (cuenta?.vencido ?? 0) > 0 && t.contrato?.estado === 'vigente', enTurnitin: t._count.entregables > 0, valorado: t._count.valoraciones > 0 }),
+    seguimiento: seguimientoDe({ estado: t.estado, urgente: t.prioridad.permiteInsercionUrgente, pendientePago: (cuenta?.vencido ?? 0) > 0 && t.contrato?.estado === 'vigente', enTurnitin: t._count.entregables > 0, valorado: t._count.valoraciones > 0, porAprobar: esperaAprobacion(t) }),
+    garantiaHasta: esperaAprobacion(t) ? (garantiaDeTrabajo(t)?.hasta ?? null) : null,
     fechasFijas: t.fechasFijas,
     fechaLimite: soloFecha(t.fechaLimite),
     proveedor: t.proveedor,
@@ -202,6 +207,7 @@ export function aDetalle(
       urgente: t.prioridad.permiteInsercionUrgente,
       enTurnitin: t._count.entregables > 0,
       valorado: t._count.valoraciones > 0,
+      porAprobar: esperaAprobacion(t),
       pendientePago: permisos.verMontos && t.contrato?.estado === 'vigente' && resumenCuenta(t.contrato.cuotas.map(aCalculo), hoy).vencido > 0,
     }),
     fechasFijas: t.fechasFijas ? { motivo: t.fechasFijasMotivo ?? '', por: t.fechasFijasPor, desde: (t.fechasFijasEn ?? t.actualizadoEn).toISOString() } : null,
@@ -220,6 +226,8 @@ export function aDetalle(
     historialEquipo: t.equipo.filter((e) => e.hasta).map(aMiembro),
     contrato: t.contrato && permisos.verContrato ? aContrato(t.contrato, permisos.verMontos, hoy) : null,
     garantia: garantiaDeTrabajo(t),
+    porAprobar: esperaAprobacion(t),
+    aprobacion: t.aprobadoEn ? { fecha: soloFecha(t.aprobadoEn), nota: t.aprobacionNota, por: t.aprobacionPor } : null,
     eventos: t.eventos.map((e) => ({ id: e.id, tipo: e.tipo, detalle: e.detalle, usuario: e.usuario, fecha: e.fecha.toISOString() })),
     creadoEn: t.creadoEn.toISOString(),
     dioElEnfoque,

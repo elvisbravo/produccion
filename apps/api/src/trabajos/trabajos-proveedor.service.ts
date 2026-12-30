@@ -1,10 +1,11 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { diaEnLima, formatearSoles, type CobroDatos, type TrabajoDetalle, type TrabajoProveedorDatos } from '@grupoes/shared';
+import { diaEnLima, formatearSoles, type CobroDatos, type TrabajoDetalle, type TrabajoProveedorDatos , type TerminosGarantia } from '@grupoes/shared';
 import { AuditoriaService } from '../common/auditoria.service.js';
 import { siguienteCodigo } from '../common/correlativo.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { terminosDe } from './garantia.js';
 import { TrabajosService, type ActorTrabajo } from './trabajos.service.js';
 
 const errorCampo = (campo: string, mensaje: string) => new BadRequestException({ message: 'Datos inválidos', errores: [{ campo, mensaje }] });
@@ -14,6 +15,8 @@ const dia = (fecha: string) => new Date(`${fecha}T00:00:00Z`);
  * Trabajos que entrega un proveedor: no pasan por el embudo (sin prospecto) ni llevan contrato firmado, pero sí
  * se les puede registrar el cobro, que paga el proveedor. Un proveedor puede tener varios trabajos.
  */
+const SIN_GARANTIA: TerminosGarantia = { garantia: 'sin_garantia', diasGarantia: 0, mesesSinRespuesta: 0 };
+
 @Injectable()
 export class TrabajosProveedorService {
   constructor(
@@ -24,14 +27,14 @@ export class TrabajosProveedorService {
   ) {}
 
   /** El cobro se guarda como el contrato del trabajo (cuotas y pagos), sin documento ni garantía. Devuelve su id. */
-  private async crearCobro(tx: Prisma.TransactionClient, trabajoId: string, cobro: CobroDatos, hoy: string, actor: ActorTrabajo, codigo: string, diasGarantia = 0): Promise<string> {
+  private async crearCobro(tx: Prisma.TransactionClient, trabajoId: string, cobro: CobroDatos, hoy: string, actor: ActorTrabajo, codigo: string, garantia: TerminosGarantia = SIN_GARANTIA): Promise<string> {
     const contrato = await tx.contrato.create({
       data: {
         trabajoId,
         fechaFirma: dia(cobro.fecha ?? hoy),
         montoTotal: cobro.montoTotal,
         formaPago: cobro.formaPago,
-        diasGarantia,
+        ...garantia,
         creadoPor: actor.usuarioId,
         cuotas: { create: cobro.cuotas.map((c, i) => ({ numero: i + 1, monto: c.monto, vencimiento: dia(c.vencimiento) })) },
       },
@@ -116,14 +119,14 @@ export class TrabajosProveedorService {
   /** Registra el cobro de un trabajo de proveedor que aún no lo tiene. */
   async registrarCobro(trabajoId: string, cobro: CobroDatos, actor: ActorTrabajo): Promise<TrabajoDetalle> {
     await this.trabajos.verificarVisible(trabajoId, actor.usuarioId);
-    const t = await this.prisma.trabajo.findFirst({ where: { id: trabajoId, eliminadoEn: null }, select: { codigo: true, proveedorId: true, estado: true, contrato: { select: { id: true } }, prospecto: { select: { clienteDirecto: true } }, tipoTrabajo: { select: { diasGarantia: true } } } });
+    const t = await this.prisma.trabajo.findFirst({ where: { id: trabajoId, eliminadoEn: null }, select: { codigo: true, proveedorId: true, estado: true, contrato: { select: { id: true } }, prospecto: { select: { clienteDirecto: true } }, tipoTrabajo: { select: { garantia: true, diasGarantia: true, mesesSinRespuesta: true } } } });
     if (!t) throw new NotFoundException('Trabajo no encontrado');
     // Solo los trabajos de proveedor y los de clientes registrados directo sin monto se cobran así: los demás nacen con contrato.
     if (!t.proveedorId && !t.prospecto?.clienteDirecto) throw new BadRequestException('Solo los trabajos de proveedores o de clientes registrados directo se cobran así: los demás llevan contrato');
     if (t.estado === 'cancelado') throw new BadRequestException('El trabajo está cancelado');
     if (t.contrato) throw new ConflictException('Este trabajo ya tiene un cobro registrado');
     if (cobro.fecha && cobro.fecha > diaEnLima()) throw errorCampo('fecha', 'La fecha del cobro no puede ser futura');
-    await this.prisma.$transaction((tx) => this.crearCobro(tx, trabajoId, cobro, diaEnLima(), actor, t.codigo, t.proveedorId ? 0 : t.tipoTrabajo.diasGarantia));
+    await this.prisma.$transaction((tx) => this.crearCobro(tx, trabajoId, cobro, diaEnLima(), actor, t.codigo, t.proveedorId ? SIN_GARANTIA : terminosDe(t.tipoTrabajo)));
     return this.trabajos.obtener(trabajoId, actor.usuarioId);
   }
 }

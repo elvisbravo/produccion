@@ -121,6 +121,8 @@ export interface ObservacionItem {
   /** Garantía del trabajo y cuántos días después de vencida se registró (0 = dentro del plazo). */
   garantia: GarantiaTrabajo | null
   diasFueraDeGarantia: number
+  /** No la cubre la garantía: se cobra aparte. */
+  seCobra: boolean
   creadaEn: string
   creadaPor: UsuarioResumen
   trabajo: { id: string; codigo: string; titulo: string | null }

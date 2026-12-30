@@ -1,5 +1,5 @@
 import { NOMBRE_ESTADO_TAREA, type EntregableItem, type TrabajoDetalle } from '@grupoes/shared'
-import { CalendarClock, ClipboardCheck, EllipsisVertical, FileSearch, Loader2, PackageCheck, Pencil, Plus, Send, Sparkles, SkipForward, Trash2, UserCheck } from 'lucide-react'
+import { CalendarClock, ClipboardCheck, EllipsisVertical, FileSearch, Loader2, MessageSquareWarning, PackageCheck, Pencil, Plus, Send, Sparkles, SkipForward, Trash2, UserCheck } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -14,7 +14,7 @@ import { usePermiso } from '@/lib/permisos'
 import { useSesion } from '@/stores/sesion'
 import { cn } from '@/lib/utils'
 import { useEliminarEntregable, useEnviarRevision, useEnviarTurnitin, useGenerarPlan } from '../api'
-import { DialogoEntregable, DialogoEntregar, DialogoOmitirTurnitin, DialogoRespuestaCliente, DialogoResultadoTurnitin, DialogoRevisar, DialogoTareaEntregable } from './dialogos-entregable'
+import { DialogoEntregable, DialogoEntregar, DialogoObservacionPosterior, DialogoOmitirTurnitin, DialogoRespuestaCliente, DialogoResultadoTurnitin, DialogoRevisar, DialogoTareaEntregable } from './dialogos-entregable'
 import { ESTILO_TURNITIN, InsigniaEstadoEntregable, PuntoSemaforo } from './insignias'
 
 const mensaje = (err: unknown) => (err instanceof ApiError || err instanceof Error ? err.message : 'No se pudo completar la acción')
@@ -100,7 +100,7 @@ export function SeccionEntregables({ t }: { t: TrabajoDetalle }) {
   )
 }
 
-type Dialogo = 'editar' | 'tarea' | 'revisar' | 'entregar' | 'respuesta' | 'turnitin' | 'omitir' | null
+type Dialogo = 'editar' | 'tarea' | 'revisar' | 'entregar' | 'respuesta' | 'posterior' | 'turnitin' | 'omitir' | null
 
 function Entregable({ t, e }: { t: TrabajoDetalle; e: EntregableItem }) {
   const [dialogo, setDialogo] = useState<Dialogo>(null)
@@ -190,6 +190,14 @@ function Entregable({ t, e }: { t: TrabajoDetalle; e: EntregableItem }) {
         <Button size="sm" onClick={() => setDialogo('entregar')}>
           <Send />
           Registrar entrega
+        </Button>
+      )
+    }
+    if (e.estado === 'cerrado' && puedeEntregar && !['cancelado', 'suspendido'].includes(t.estado)) {
+      return (
+        <Button size="sm" variant="ghost" onClick={() => setDialogo('posterior')}>
+          <MessageSquareWarning />
+          Registrar observación posterior
         </Button>
       )
     }
@@ -355,6 +363,7 @@ function Entregable({ t, e }: { t: TrabajoDetalle; e: EntregableItem }) {
       {dialogo === 'entregar' && <DialogoEntregar entregable={e} trabajo={t} abierto onAbiertoChange={cerrar} />}
       {dialogo === 'turnitin' && <DialogoResultadoTurnitin entregable={e} config={t.turnitin} abierto onAbiertoChange={cerrar} />}
       {dialogo === 'omitir' && <DialogoOmitirTurnitin entregable={e} abierto onAbiertoChange={cerrar} />}
+      {dialogo === 'posterior' && <DialogoObservacionPosterior entregable={e} garantia={t.garantia} abierto onAbiertoChange={cerrar} />}
       {dialogo === 'respuesta' && <DialogoRespuestaCliente entregable={e} garantia={t.garantia} abierto onAbiertoChange={cerrar} />}
     </li>
   )

@@ -7,7 +7,8 @@ import {
   montoEnLetras,
   NOMBRE_METODO_PAGO,
   PLANTILLAS_POR_DEFECTO,
-  quitarParrafosCon,
+  ajustarGarantia,
+  clausulaGarantia,
   rellenarPlantilla,
   TIPOS_PLANTILLA,
   validaHasta,
@@ -192,9 +193,8 @@ export class DocumentosService {
       email: i.persona.email,
       esTitular: i.esTitular,
     }));
-    const plantilla = await this.plantilla('contrato');
-    // Sin garantía, el contrato no la menciona.
-    const texto = rellenarPlantilla(c.diasGarantia > 0 ? plantilla : quitarParrafosCon(plantilla, 'dias_garantia'), {
+    // La cláusula de garantía sale según lo pactado; sin garantía, el contrato no la menciona.
+    const texto = rellenarPlantilla(ajustarGarantia(await this.plantilla('contrato'), c.garantia), {
       ...this.comunes(empresa),
       codigo: t.codigo,
       fecha_firma: fechaLarga(soloFecha(c.fechaFirma)),
@@ -211,6 +211,7 @@ export class DocumentosService {
       monto: formatearSoles(monto),
       monto_letras: montoEnLetras(monto),
       forma_pago: c.formaPago === 'contado' ? 'al contado' : `en ${plural(c.cuotas.length, 'cuota', 'cuotas')}`,
+      garantia: clausulaGarantia(c),
       dias_garantia: String(c.diasGarantia),
     });
     return {

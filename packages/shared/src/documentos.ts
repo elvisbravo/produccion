@@ -1,3 +1,4 @@
+import { clausulaGarantia, type TipoGarantia } from './garantia.js'
 import { z } from 'zod'
 import { sumarDias } from './fechas.js'
 import type { UsuarioResumen } from './prospectos.js'
@@ -89,7 +90,8 @@ export const VARIABLES_PLANTILLA: Record<TipoPlantilla, VariablePlantilla[]> = {
     { clave: 'monto', descripcion: 'Monto total', ejemplo: 'S/ 3,500.00' },
     { clave: 'monto_letras', descripcion: 'Monto total en letras', ejemplo: 'TRES MIL QUINIENTOS CON 00/100 SOLES' },
     { clave: 'forma_pago', descripcion: 'Al contado o en cuotas', ejemplo: 'en 3 cuotas' },
-    { clave: 'dias_garantia', descripcion: 'Días de garantía (si el contrato no da garantía, el párrafo que la usa no se imprime)', ejemplo: '30' },
+    { clave: 'garantia', descripcion: 'Texto de la garantía según lo pactado: hasta la aprobación, por días, o nada si no la tiene', ejemplo: clausulaGarantia({ garantia: 'hasta_aprobacion', diasGarantia: 0, mesesSinRespuesta: 6 }) },
+    { clave: 'dias_garantia', descripcion: 'Días de garantía. Si no es por días, el párrafo que la usa se cambia por el texto de {garantia}', ejemplo: '30' },
     ...COMUNES,
   ],
   recibo: [
@@ -135,7 +137,7 @@ El monto total del servicio es de {monto} ({monto_letras}), que EL CLIENTE pagar
 EL CLIENTE se compromete a entregar oportunamente la información que se le solicite, revisar cada entregable y comunicar sus observaciones por escrito.
 
 # Quinta: garantía
-Luego de la entrega final, LA EMPRESA atenderá sin costo adicional las observaciones sobre lo entregado durante {dias_garantia} días calendario.
+{garantia}
 
 # Sexta: confidencialidad
 Ambas partes mantendrán en reserva la información que se compartan con motivo de este contrato.
@@ -197,6 +199,18 @@ export function quitarParrafosCon(plantilla: string, clave: string): string {
     resultado.push(ordinal >= quitadas && quitadas > 0 ? linea.trim().replace(/^# \S+?(?=[:.\s]|$)/, `# ${ORDINALES[ordinal - quitadas]}`) : linea)
   })
   return resultado.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+/** Deja la cláusula de garantía de la plantilla del contrato acorde a lo pactado, aunque el texto se haya escrito para una garantía por días. */
+export function ajustarGarantia(plantilla: string, tipo: TipoGarantia): string {
+  if (tipo === 'por_dias') return plantilla
+  if (tipo === 'sin_garantia') return quitarParrafosCon(quitarParrafosCon(plantilla, 'garantia'), 'dias_garantia')
+  if (plantilla.includes('{garantia}')) return quitarParrafosCon(plantilla, 'dias_garantia')
+  const lineas = plantilla.replace(/\r\n/g, '\n').split('\n')
+  const i = lineas.findIndex((l) => l.includes('{dias_garantia}'))
+  if (i < 0) return plantilla
+  // El nuevo texto toma el lugar del párrafo de los días.
+  return quitarParrafosCon([...lineas.slice(0, i + 1), '', '{garantia}', ...lineas.slice(i + 1)].join('\n'), 'dias_garantia')
 }
 
 export type BloquePlantilla = { tipo: 'titulo'; texto: string } | { tipo: 'parrafo'; lineas: string[] } | { tipo: 'lista'; items: string[] }

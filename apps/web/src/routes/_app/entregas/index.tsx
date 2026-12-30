@@ -131,7 +131,7 @@ function TableroEntregasPantalla() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={TODOS}>Todos los estados</SelectItem>
-            {SEGUIMIENTOS.filter((x) => x !== 'cancelado' && x !== 'entregado').map((x) => (
+            {SEGUIMIENTOS.filter((x) => x !== 'cancelado' && x !== 'entregado' && x !== 'por_aprobar').map((x) => (
               <SelectItem key={x} value={x}>
                 {NOMBRE_SEGUIMIENTO[x]}
               </SelectItem>

@@ -3,6 +3,7 @@ import {
   bandejaEntregablesSchema,
   entregableSchema,
   entregarSchema,
+  observacionPosteriorSchema,
   omitirTurnitinSchema,
   resultadoTurnitinSchema,
   respuestaClienteSchema,
@@ -11,6 +12,7 @@ import {
   type BandejaEntregable,
   type EntregableDatos,
   type EntregarDatos,
+  type ObservacionPosteriorDatos,
   type OmitirTurnitinDatos,
   type ResultadoTurnitinDatos,
   type RespuestaClienteDatos,
@@ -148,5 +150,15 @@ export class EntregablesController {
     @Req() req: SolicitudAutenticada,
   ) {
     return this.enEntregable(id, req, () => this.produccion.respuestaCliente(id, datos, actor(req)));
+  }
+
+  @RequierePermiso('entregables.registrar_entrega')
+  @Post('entregables/:id/observacion-posterior')
+  observacionPosterior(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(observacionPosteriorSchema)) datos: ObservacionPosteriorDatos,
+    @Req() req: SolicitudAutenticada,
+  ) {
+    return this.enEntregable(id, req, () => this.produccion.observacionPosterior(id, datos, actor(req)));
   }
 }

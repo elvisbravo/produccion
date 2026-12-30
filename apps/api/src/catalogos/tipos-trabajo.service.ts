@@ -31,7 +31,9 @@ export class TiposTrabajoService {
       id: t.id,
       nombre: t.nombre,
       maxIntegrantes: t.maxIntegrantes,
+      garantia: t.garantia,
       diasGarantia: t.diasGarantia,
+      mesesSinRespuesta: t.mesesSinRespuesta,
       posicion: i + 1,
       activo: t.activo,
       entregablesPlantilla: t.plantilla?._count.entregables ?? 0,
@@ -50,7 +52,7 @@ export class TiposTrabajoService {
 
   private async guardar(idActual: string | null, { posicion, ...campos }: TipoTrabajoDatos, actor: Actor): Promise<TipoTrabajoAdmin> {
     const id = await this.prisma.$transaction(async (tx) => {
-      const antes = idActual ? await tx.tipoTrabajo.findUnique({ where: { id: idActual }, select: { nombre: true, maxIntegrantes: true, diasGarantia: true } }) : null;
+      const antes = idActual ? await tx.tipoTrabajo.findUnique({ where: { id: idActual }, select: { nombre: true, maxIntegrantes: true, garantia: true, diasGarantia: true, mesesSinRespuesta: true } }) : null;
       if (idActual && !antes) throw new NotFoundException('Tipo de trabajo no encontrado');
       const [repetido] = await tx.$queryRaw<{ id: string; activo: boolean }[]>`
         SELECT id, activo FROM tipo_trabajo WHERE lower(f_unaccent(nombre)) = lower(f_unaccent(${campos.nombre})) AND id IS DISTINCT FROM ${idActual}::uuid LIMIT 1`;

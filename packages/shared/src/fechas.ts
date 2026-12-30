@@ -29,6 +29,13 @@ export function sumarDias(dia: string, dias: number): string {
   return fecha.toISOString().slice(0, 10)
 }
 
+/** Suma meses a un día YYYY-MM-DD (del 31 pasa al último día si el mes es más corto). */
+export function sumarMeses(dia: string, meses: number): string {
+  const [a, m, d] = dia.split('-').map(Number)
+  const ultimo = new Date(Date.UTC(a, m - 1 + meses + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(a, m - 1 + meses, Math.min(d, ultimo))).toISOString().slice(0, 10)
+}
+
 /** Días hábiles entre dos días (ambos incluidos): sin domingos ni los feriados indicados. */
 export function diasHabilesEntre(desde: string, hasta: string, feriados: readonly string[] = []): number {
   let n = 0

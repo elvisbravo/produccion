@@ -149,7 +149,7 @@ describe('Cliente directo (e2e)', () => {
     await http().post(`/api/trabajos/${t.id}/cobro`).set(como('aux')).send(cobro).expect(403);
     const conCobro = (await http().post(`/api/trabajos/${t.id}/cobro`).set(como('admin')).send(cobro).expect(200)).body as TrabajoDetalle;
     expect(conCobro.contrato).toMatchObject({ montoContrato: 500 });
-    expect(conCobro.contrato!.diasGarantia).toBeGreaterThan(0);
+    expect(conCobro.garantia).toMatchObject({ tipo: 'hasta_aprobacion', mesesSinRespuesta: 6 });
     await http().post(`/api/trabajos/${t.id}/cobro`).set(como('admin')).send(cobro).expect(409);
     // Un trabajo de cliente que sí nació con contrato no se cobra por esta vía
     await http().post(`/api/trabajos/${trabajo.id}/cobro`).set(como('admin')).send(cobro).expect(409);

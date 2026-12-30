@@ -1,6 +1,5 @@
 import {
   diaEnLima,
-  diasFueraDeGarantia,
   formatearContacto,
   formatearSoles,
   NOMBRE_FUNCION_EQUIPO,
@@ -26,6 +25,8 @@ import { SeccionEntregables } from '@/features/produccion/components/seccion-ent
 import { UrgenciaDelTrabajo } from '@/features/produccion/components/urgencias'
 import { InsigniaPrioridad } from '@/features/prospectos/components/insignias'
 import { trabajoQuery } from '@/features/trabajos/api'
+import { resumenGarantia } from '@/features/trabajos/garantia'
+import { AvisoAprobacion } from '@/features/trabajos/components/aprobacion'
 import { DialogoAnularPago, DialogoEquipo, DialogoPago } from '@/features/trabajos/components/dialogos-trabajo'
 import { SeccionAdicionales } from '@/features/trabajos/components/adicionales'
 import { EtiquetasSeguimiento, InsigniaEstadoCuota } from '@/features/trabajos/components/insignias'
@@ -123,9 +124,11 @@ function DetalleTrabajo() {
             <div className="mt-1 flex w-full flex-col gap-1 sm:w-auto sm:items-end">
               <span className="text-sm text-muted-foreground">Entrega final</span>
               <span className="font-semibold">{formatearFecha(t.fechaLimite)}</span>
-              <span className={cn('text-xs', dias < 0 ? 'text-red-700 dark:text-red-400' : dias <= 7 ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground')}>
-                {dias < 0 ? `Venció hace ${-dias} días` : dias === 0 ? 'Vence hoy' : `Faltan ${dias} días`}
-              </span>
+              {!['finalizado', 'cancelado'].includes(t.estado) && (
+                <span className={cn('text-xs', dias < 0 ? 'text-red-700 dark:text-red-400' : dias <= 7 ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground')}>
+                  {dias < 0 ? `Venció hace ${-dias} días` : dias === 0 ? 'Vence hoy' : `Faltan ${dias} días`}
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -134,6 +137,7 @@ function DetalleTrabajo() {
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex flex-col gap-6">
           <AvisoEnEspera t={t} />
+          <AvisoAprobacion t={t} />
           <AvisoFechasFijas t={t} />
           <AvisoValoracion t={t} />
           <UrgenciaDelTrabajo trabajoId={t.id} cerrado={['finalizado', 'cancelado'].includes(t.estado)} />
@@ -292,8 +296,7 @@ function Contrato({ contrato: c, garantia, trabajoId, deProveedor }: { contrato:
             {deProveedor ? 'Registrado' : 'Firmado'} el {formatearFecha(c.fechaFirma)}
             {c.montoContrato !== null && ` por ${formatearSoles(c.montoContrato)}`} ·{' '}
             {c.formaPago === 'contado' ? 'al contado' : `${c.cuotas?.filter((q) => !q.adicional).length ?? ''} ${deProveedor ? 'pagos' : 'cuotas'}`}
-            {garantia &&
-              ` · garantía de ${garantia.dias} ${garantia.dias === 1 ? 'día' : 'días'}${garantia.hasta ? (diasFueraDeGarantia(garantia, diaEnLima()) > 0 ? `, venció el ${formatearFecha(garantia.hasta)}` : `, hasta el ${formatearFecha(garantia.hasta)}`) : ' desde la entrega final'}`}
+            {garantia && ` · ${resumenGarantia(garantia)}`}
           </CardDescription>
         </div>
         <div className="flex flex-wrap justify-end gap-2">

@@ -128,6 +128,7 @@ function Observaciones() {
                       Fuera de garantía
                     </Badge>
                   )}
+                  {o.seCobra && <Badge variant="secondary">Se cobra aparte</Badge>}
                   <Badge variant={o.estado === 'por_valorar' ? 'default' : 'outline'}>{NOMBRE_ESTADO_OBSERVACION[o.estado]}</Badge>
                 </div>
               </div>
@@ -147,7 +148,7 @@ function Observaciones() {
               <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
                 {o.diasFueraDeGarantia > 0 && o.garantia?.hasta && (
                   <span>
-                    La garantía venció el {formatearFecha(o.garantia.hasta)}, {o.diasFueraDeGarantia} {o.diasFueraDeGarantia === 1 ? 'día' : 'días'} antes de registrarla
+                    La garantía terminó el {formatearFecha(o.garantia.hasta)}, {o.diasFueraDeGarantia} {o.diasFueraDeGarantia === 1 ? 'día' : 'días'} antes de registrarla
                   </span>
                 )}
                 {o.tomadaPor && o.estado === 'por_valorar' && <span>La valora {nombreCompleto(o.tomadaPor)}</span>}

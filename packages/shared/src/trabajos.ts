@@ -390,11 +390,12 @@ export interface AdicionalItem {
  * Cómo se ve un trabajo de un vistazo (la leyenda de colores del equipo). Se calcula con lo que ya existe:
  * el estado, la prioridad y los pagos vencidos; no se captura aparte.
  */
-export const SEGUIMIENTOS = ['entregado', 'urgente', 'pendiente_pago', 'turnitin', 'abordando', 'programado', 'valorado', 'sin_asignar', 'suspendido', 'cancelado'] as const
+export const SEGUIMIENTOS = ['entregado', 'por_aprobar', 'urgente', 'pendiente_pago', 'turnitin', 'abordando', 'programado', 'valorado', 'sin_asignar', 'suspendido', 'cancelado'] as const
 export type Seguimiento = (typeof SEGUIMIENTOS)[number]
 
 export const NOMBRE_SEGUIMIENTO: Record<Seguimiento, string> = {
   entregado: 'Entregado',
+  por_aprobar: 'En espera de aprobación',
   urgente: 'Urgente',
   pendiente_pago: 'Pendiente de pago',
   turnitin: 'En Turnitin',
@@ -408,6 +409,7 @@ export const NOMBRE_SEGUIMIENTO: Record<Seguimiento, string> = {
 
 export const DESCRIPCION_SEGUIMIENTO: Record<Seguimiento, string> = {
   entregado: 'El trabajo terminó: todos los entregables están cerrados con la conformidad del cliente.',
+  por_aprobar: 'Se entregó y el cliente está conforme, pero falta que el jurado lo apruebe: la garantía sigue abierta.',
   urgente: 'Tiene prioridad urgente: pasa primero en la cola de producción.',
   pendiente_pago: 'Tiene cuotas vencidas sin pagar. Solo lo ve quien puede ver montos.',
   turnitin: 'Un entregable aprobado pasa por Turnitin antes de entregarse al cliente.',
@@ -430,9 +432,9 @@ export interface SeguimientoTrabajo {
  * Un trabajo puede estar en varias situaciones a la vez (urgente, con pago pendiente y abordándose). El color
  * principal sigue este orden: entregado, urgente, suspendido, pendiente de pago, Turnitin y luego su avance.
  */
-export function seguimientoDe(t: { estado: EstadoTrabajo; urgente: boolean; pendientePago: boolean; enTurnitin?: boolean; valorado?: boolean }): SeguimientoTrabajo {
+export function seguimientoDe(t: { estado: EstadoTrabajo; urgente: boolean; pendientePago: boolean; enTurnitin?: boolean; valorado?: boolean; porAprobar?: boolean }): SeguimientoTrabajo {
   if (t.estado === 'cancelado') return { principal: 'cancelado', etiquetas: [] }
-  if (t.estado === 'finalizado') return { principal: 'entregado', etiquetas: t.pendientePago ? ['pendiente_pago'] : [] }
+  if (t.estado === 'finalizado') return { principal: t.porAprobar ? 'por_aprobar' : 'entregado', etiquetas: t.pendientePago ? ['pendiente_pago'] : [] }
   const avance: Seguimiento = t.estado === 'en_proceso' ? 'abordando' : t.estado === 'asignado' ? 'programado' : t.estado === 'suspendido' ? 'suspendido' : t.valorado ? 'valorado' : 'sin_asignar'
   const todas: Seguimiento[] = [
     ...(t.urgente ? (['urgente'] as const) : []),
@@ -538,6 +540,8 @@ export interface TrabajoListadoItem {
   prioridad: { nombre: string; color: string }
   estado: EstadoTrabajo
   seguimiento: SeguimientoTrabajo
+  /** En espera de aprobación: hasta cuándo sigue abierta la garantía si el cliente no responde. */
+  garantiaHasta: string | null
   /** Las fechas no se pueden mover. */
   fechasFijas: boolean
   fechaLimite: string
@@ -593,6 +597,9 @@ export interface TrabajoDetalle {
   contrato: ContratoDetalle | null
   /** Hasta cuándo se atienden sin costo las observaciones; nula si no hay contrato o no da garantía. */
   garantia: GarantiaTrabajo | null
+  /** Terminado, pero el jurado aún no lo aprueba. */
+  porAprobar: boolean
+  aprobacion: { fecha: string; nota: string | null; por: UsuarioResumen | null } | null
   eventos: TrabajoEventoItem[]
   creadoEn: string
   /** Quien dio el enfoque al prospecto (se sugiere para el equipo). */

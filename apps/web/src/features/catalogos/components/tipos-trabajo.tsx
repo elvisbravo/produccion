@@ -1,9 +1,9 @@
-import { tipoTrabajoSchema, type TipoTrabajoAdmin, type TipoTrabajoDatos, type TipoTrabajoFormulario } from '@grupoes/shared'
+import { NOMBRE_TIPO_GARANTIA, TIPOS_GARANTIA, tipoTrabajoSchema, type TipoTrabajoAdmin, type TipoTrabajoDatos, type TipoTrabajoFormulario } from '@grupoes/shared'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { AlertCircle, Loader2, Pencil, Plus, Power } from 'lucide-react'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { Ayuda } from '@/components/ayuda'
 import { Requerido } from '@/components/requerido'
@@ -14,6 +14,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { aplicarErroresApi } from '@/lib/formularios'
@@ -67,7 +68,7 @@ export function TiposTrabajo() {
                   <TableHead className="w-12">N.º</TableHead>
                   <TableHead>Tipo de trabajo</TableHead>
                   <TableHead className="w-32">Integrantes</TableHead>
-                  <TableHead className="w-28">Garantía</TableHead>
+                  <TableHead className="w-40">Garantía</TableHead>
                   <TableHead className="w-40">Plantilla</TableHead>
                   <TableHead className="w-40">En uso</TableHead>
                   <TableHead className="w-20" />
@@ -86,7 +87,7 @@ export function TiposTrabajo() {
                       )}
                     </TableCell>
                     <TableCell>{t.maxIntegrantes === 1 ? 'Solo 1' : `Hasta ${t.maxIntegrantes}`}</TableCell>
-                    <TableCell>{t.diasGarantia === 0 ? 'Sin garantía' : plural(t.diasGarantia, 'día', 'días')}</TableCell>
+                    <TableCell>{t.garantia === 'por_dias' ? plural(t.diasGarantia, 'día', 'días') : NOMBRE_TIPO_GARANTIA[t.garantia]}</TableCell>
                     <TableCell>
                       {t.entregablesPlantilla > 0 ? (
                         plural(t.entregablesPlantilla, 'entregable', 'entregables')
@@ -142,9 +143,10 @@ function DialogoTipoTrabajo({ tipo, total, onCerrar }: { tipo: TipoTrabajoAdmin 
   const ultima = tipo ? total : total + 1
   const form = useForm<TipoTrabajoFormulario, unknown, TipoTrabajoDatos>({
     resolver: zodResolver(tipoTrabajoSchema),
-    defaultValues: { nombre: tipo?.nombre ?? '', maxIntegrantes: tipo?.maxIntegrantes ?? 1, diasGarantia: tipo?.diasGarantia ?? 30, posicion: tipo?.posicion ?? ultima },
+    defaultValues: { nombre: tipo?.nombre ?? '', maxIntegrantes: tipo?.maxIntegrantes ?? 1, garantia: tipo?.garantia ?? 'hasta_aprobacion', diasGarantia: tipo?.diasGarantia || 30, mesesSinRespuesta: tipo?.mesesSinRespuesta || 6, posicion: tipo?.posicion ?? ultima },
   })
   const e = form.formState.errors
+  const garantia = useWatch({ control: form.control, name: 'garantia' })
   const enviar = form.handleSubmit(async (datos) => {
     setError(null)
     try {
@@ -152,7 +154,7 @@ function DialogoTipoTrabajo({ tipo, total, onCerrar }: { tipo: TipoTrabajoAdmin 
       toast.success(tipo ? 'Tipo de trabajo actualizado' : 'Tipo de trabajo creado')
       onCerrar()
     } catch (err) {
-      setError(aplicarErroresApi(err, form.setError, ['nombre', 'maxIntegrantes', 'diasGarantia', 'posicion']))
+      setError(aplicarErroresApi(err, form.setError, ['nombre', 'maxIntegrantes', 'garantia', 'diasGarantia', 'mesesSinRespuesta', 'posicion']))
     }
   })
   return (
@@ -180,25 +182,60 @@ function DialogoTipoTrabajo({ tipo, total, onCerrar }: { tipo: TipoTrabajoAdmin 
             <Input id="tt-nombre" autoComplete="off" maxLength={80} aria-invalid={Boolean(e.nombre)} {...form.register('nombre')} />
             <FieldError errors={[e.nombre]} />
           </Field>
-          <div className="grid items-start gap-4 sm:grid-cols-3">
+          <div className="grid items-start gap-4 sm:grid-cols-2">
             <Field data-invalid={Boolean(e.maxIntegrantes)}>
               <FieldLabel htmlFor="tt-max">Máx. integrantes</FieldLabel>
               <Input id="tt-max" type="number" min={1} max={5} aria-invalid={Boolean(e.maxIntegrantes)} {...form.register('maxIntegrantes')} />
               <FieldError errors={[e.maxIntegrantes]} />
-            </Field>
-            <Field data-invalid={Boolean(e.diasGarantia)}>
-              <div className="flex items-center gap-1.5">
-                <FieldLabel htmlFor="tt-garantia">Garantía (días)</FieldLabel>
-                <Ayuda id="tt-garantia-ayuda" texto="Vale para los contratos que se registren desde ahora; los ya registrados conservan la suya. Se cuenta desde la entrega final. Con 0 no hay garantía y el contrato no la menciona." />
-              </div>
-              <Input id="tt-garantia" type="number" min={0} max={365} aria-describedby="tt-garantia-ayuda" aria-invalid={Boolean(e.diasGarantia)} {...form.register('diasGarantia')} />
-              <FieldError errors={[e.diasGarantia]} />
             </Field>
             <Field data-invalid={Boolean(e.posicion)}>
               <FieldLabel htmlFor="tt-posicion">Lugar en la lista</FieldLabel>
               <Input id="tt-posicion" type="number" min={1} max={ultima} aria-invalid={Boolean(e.posicion)} {...form.register('posicion')} />
               <FieldError errors={[e.posicion]} />
             </Field>
+          </div>
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <Field className={garantia === 'sin_garantia' ? 'sm:col-span-2' : undefined}>
+              <div className="flex items-center gap-1.5">
+                <FieldLabel htmlFor="tt-garantia">Garantía</FieldLabel>
+                <Ayuda id="tt-garantia-ayuda" texto="Vale para los contratos que se registren desde ahora; los ya registrados conservan la suya. El contrato impreso cambia su cláusula según lo que elijas." />
+              </div>
+              <Controller
+                control={form.control}
+                name="garantia"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger id="tt-garantia" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TIPOS_GARANTIA.map((g) => (
+                        <SelectItem key={g} value={g}>
+                          {NOMBRE_TIPO_GARANTIA[g]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </Field>
+            {garantia === 'por_dias' && (
+              <Field data-invalid={Boolean(e.diasGarantia)}>
+                <FieldLabel htmlFor="tt-dias">Días desde la entrega final</FieldLabel>
+                <Input id="tt-dias" type="number" min={1} max={365} aria-invalid={Boolean(e.diasGarantia)} {...form.register('diasGarantia')} />
+                <FieldError errors={[e.diasGarantia]} />
+              </Field>
+            )}
+            {garantia === 'hasta_aprobacion' && (
+              <Field data-invalid={Boolean(e.mesesSinRespuesta)}>
+                <div className="flex items-center gap-1.5">
+                  <FieldLabel htmlFor="tt-meses">Meses sin respuesta</FieldLabel>
+                  <Ayuda id="tt-meses-ayuda" texto="La garantía termina si el cliente no responde durante este tiempo desde la última entrega o comunicación." />
+                </div>
+                <Input id="tt-meses" type="number" min={1} max={36} aria-invalid={Boolean(e.mesesSinRespuesta)} {...form.register('mesesSinRespuesta')} />
+                <FieldError errors={[e.mesesSinRespuesta]} />
+              </Field>
+            )}
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onCerrar}>

@@ -220,6 +220,11 @@ function ListadoTrabajos() {
                         <TableCell>
                           <div className="flex flex-col items-start gap-1">
                             <EtiquetasSeguimiento seguimiento={t.seguimiento} />
+                            {t.garantiaHasta && (
+                              <span className={cn('text-xs', t.garantiaHasta < hoy ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground')}>
+                                {t.garantiaHasta < hoy ? 'Sin respuesta, garantía vencida el' : 'Si no responde, garantía hasta el'} {formatearFecha(t.garantiaHasta)}
+                              </span>
+                            )}
                             {t.fechasFijas && <MarcaFechasFijas />}
                           </div>
                         </TableCell>
@@ -236,9 +241,11 @@ function ListadoTrabajos() {
                         <TableCell>
                           <div className="flex flex-col text-sm">
                             <span>{formatearFecha(t.fechaLimite)}</span>
-                            <span className={cn('text-xs', dias < 0 ? 'text-red-700 dark:text-red-400' : dias <= 7 ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground')}>
-                              {dias < 0 ? `Venció hace ${-dias} d` : dias === 0 ? 'Vence hoy' : `En ${dias} d`}
-                            </span>
+                            {!['finalizado', 'cancelado'].includes(t.estado) && (
+                              <span className={cn('text-xs', dias < 0 ? 'text-red-700 dark:text-red-400' : dias <= 7 ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground')}>
+                                {dias < 0 ? `Venció hace ${-dias} d` : dias === 0 ? 'Vence hoy' : `En ${dias} d`}
+                              </span>
+                            )}
                           </div>
                         </TableCell>
                         {verMontos && (

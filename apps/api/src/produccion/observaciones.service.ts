@@ -66,6 +66,7 @@ export class ObservacionesService {
       ronda: o.ronda,
       observaciones: o.observaciones,
       garantia,
+      seCobra: o.seCobra,
       diasFueraDeGarantia: diasFueraDeGarantia(garantia, diaEnLima(o.creadaEn)),
       creadaEn: o.creadaEn.toISOString(),
       creadaPor: o.creadaPor,

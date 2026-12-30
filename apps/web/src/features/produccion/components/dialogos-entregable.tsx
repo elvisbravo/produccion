@@ -7,6 +7,7 @@ import {
   entregarSchema,
   NOMBRE_CANAL_ENTREGA,
   NOMBRE_FUNCION_EQUIPO,
+  observacionPosteriorSchema,
   omitirTurnitinSchema,
   respuestaClienteSchema,
   resultadoTurnitinSchema,
@@ -18,6 +19,8 @@ import {
   type EntregarDatos,
   type EntregarFormulario,
   type GarantiaTrabajo,
+  type ObservacionPosteriorDatos,
+  type ObservacionPosteriorFormulario,
   type OmitirTurnitinDatos,
   type ResultadoTurnitinDatos,
   type ResultadoTurnitinFormulario,
@@ -47,10 +50,11 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { actividadesQuery } from '@/features/tareas/api'
-import { formatearFecha, nombreCompleto } from '@/lib/formato'
+import { finDeGarantia } from '@/features/trabajos/garantia'
+import { nombreCompleto } from '@/lib/formato'
 import { aplicarErroresApi } from '@/lib/formularios'
 import { usePermiso } from '@/lib/permisos'
-import { useAgregarTarea, useCrearEntregable, useEditarEntregable, useEntregar, useOmitirTurnitin, useRespuestaCliente, useResultadoTurnitin, useRevisar } from '../api'
+import { useAgregarTarea, useCrearEntregable, useEditarEntregable, useEntregar, useObservacionPosterior, useOmitirTurnitin, useRespuestaCliente, useResultadoTurnitin, useRevisar } from '../api'
 
 interface PropsDialogo {
   abierto: boolean
@@ -547,12 +551,11 @@ export function DialogoEntregar({ entregable, trabajo, abierto, onAbiertoChange 
 }
 
 export function DialogoRespuestaCliente({ entregable, garantia, abierto, onAbiertoChange }: PropsDialogo & { entregable: EntregableItem; garantia: GarantiaTrabajo | null }) {
-  const fuera = diasFueraDeGarantia(garantia, diaEnLima())
   const responder = useRespuestaCliente(entregable.id)
   const [error, setError] = useState<string | null>(null)
   const form = useForm<RespuestaClienteFormulario, unknown, RespuestaClienteDatos>({
     resolver: zodResolver(respuestaClienteSchema),
-    defaultValues: { conforme: true, observaciones: '' },
+    defaultValues: { conforme: true, observaciones: '', seCobra: diasFueraDeGarantia(garantia, diaEnLima()) > 0 },
   })
   const conforme = useWatch({ control: form.control, name: 'conforme' })
 
@@ -599,14 +602,7 @@ export function DialogoRespuestaCliente({ entregable, garantia, abierto, onAbier
           />
           {!conforme && (
             <>
-              {fuera > 0 && (
-                <Alert className="border-amber-400 text-amber-900 dark:border-amber-800 dark:text-amber-200">
-                  <TriangleAlert />
-                  <AlertDescription className="text-current">
-                    Fuera de garantía: venció el {formatearFecha(garantia!.hasta!)} (hace {fuera} {fuera === 1 ? 'día' : 'días'}). Puedes registrarla igual; antes de confirmar el plazo, acuerda con el cliente si la corrección se cobra.
-                  </AlertDescription>
-                </Alert>
-              )}
+              <AvisoFueraDeGarantia garantia={garantia} />
               <Field data-invalid={Boolean(form.formState.errors.observaciones)}>
                 <FieldLabel htmlFor="resp-obs">
                   <span>
@@ -616,9 +612,80 @@ export function DialogoRespuestaCliente({ entregable, garantia, abierto, onAbier
                 <Textarea id="resp-obs" rows={4} {...form.register('observaciones')} />
                 <FieldError errors={[form.formState.errors.observaciones]} />
               </Field>
+              <Controller control={form.control} name="seCobra" render={({ field }) => <CasillaSeCobra id="resp-cobra" valor={field.value ?? false} onCambio={field.onChange} />} />
             </>
           )}
           <Pie enviando={form.formState.isSubmitting} texto={conforme ? 'Cerrar entregable' : 'Registrar observaciones'} onCancelar={() => onAbiertoChange(false)} />
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function AvisoFueraDeGarantia({ garantia }: { garantia: GarantiaTrabajo | null }) {
+  const fuera = diasFueraDeGarantia(garantia, diaEnLima())
+  if (!fuera) return null
+  return (
+    <Alert className="border-amber-400 text-amber-900 dark:border-amber-800 dark:text-amber-200">
+      <TriangleAlert />
+      <AlertDescription className="text-current">
+        Fuera de garantía: {finDeGarantia(garantia!)} (hace {fuera} {fuera === 1 ? 'día' : 'días'}). Puedes registrarla igual; acuerda con el cliente el cobro antes de confirmar el plazo.
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+function CasillaSeCobra({ id, valor, onCambio }: { id: string; valor: boolean; onCambio: (v: boolean) => void }) {
+  return (
+    <Label htmlFor={id} className="flex cursor-pointer items-start gap-2 font-normal">
+      <Checkbox id={id} checked={valor} onCheckedChange={(v) => onCambio(v === true)} className="mt-0.5" />
+      <span className="flex flex-col gap-0.5">
+        Se cobra aparte
+        <span className="text-xs text-muted-foreground">Cambio de tema, de objetivos o pedido nuevo. El monto se registra como adicional en «Contrato y pagos».</span>
+      </span>
+    </Label>
+  )
+}
+
+/** El cliente vuelve con observaciones (del asesor o del jurado) sobre un entregable ya cerrado. */
+export function DialogoObservacionPosterior({ entregable, garantia, abierto, onAbiertoChange }: PropsDialogo & { entregable: EntregableItem; garantia: GarantiaTrabajo | null }) {
+  const registrar = useObservacionPosterior(entregable.id)
+  const [error, setError] = useState<string | null>(null)
+  const form = useForm<ObservacionPosteriorFormulario, unknown, ObservacionPosteriorDatos>({
+    resolver: zodResolver(observacionPosteriorSchema),
+    defaultValues: { observaciones: '', seCobra: diasFueraDeGarantia(garantia, diaEnLima()) > 0 },
+  })
+  const enviar = form.handleSubmit(async (datos) => {
+    setError(null)
+    try {
+      await registrar.mutateAsync(datos)
+      toast.success('Observaciones registradas: quedan por valorar en Observaciones del cliente')
+      onAbiertoChange(false)
+    } catch (err) {
+      setError(aplicarErroresApi(err, form.setError, ['observaciones']))
+    }
+  })
+  return (
+    <Dialog open={abierto} onOpenChange={onAbiertoChange}>
+      <DialogContent className="sm:max-w-lg">
+        <form onSubmit={enviar} noValidate className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle>Observación posterior · {entregable.nombre}</DialogTitle>
+            <DialogDescription>El cliente ya había dado su conformidad. El entregable y el trabajo se reabren hasta entregar la corrección.</DialogDescription>
+          </DialogHeader>
+          <AvisoError error={error} />
+          <AvisoFueraDeGarantia garantia={garantia} />
+          <Field data-invalid={Boolean(form.formState.errors.observaciones)}>
+            <FieldLabel htmlFor="post-obs">
+              <span>
+                Qué observaron <Requerido />
+              </span>
+            </FieldLabel>
+            <Textarea id="post-obs" rows={4} placeholder="Lo que pidió el asesor o el jurado" {...form.register('observaciones')} />
+            <FieldError errors={[form.formState.errors.observaciones]} />
+          </Field>
+          <Controller control={form.control} name="seCobra" render={({ field }) => <CasillaSeCobra id="post-cobra" valor={field.value ?? false} onCambio={field.onChange} />} />
+          <Pie enviando={form.formState.isSubmitting} texto="Registrar observaciones" onCancelar={() => onAbiertoChange(false)} />
         </form>
       </DialogContent>
     </Dialog>

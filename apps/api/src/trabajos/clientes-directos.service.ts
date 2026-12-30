@@ -143,7 +143,7 @@ export class ClientesDirectosService {
         tx,
         {
           prospectoId: prospecto.id,
-          prospecto: { ...prospecto, tipoTrabajo: { diasGarantia: tipo.diasGarantia } },
+          prospecto: { ...prospecto, tipoTrabajo: tipo },
           ganadaId: ganada.id,
           datos: conversion,
           pagos: datos.pagos,

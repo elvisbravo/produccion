@@ -1,4 +1,5 @@
 import type {
+  AprobacionDatos,
   AdicionalDatos,
   ArmarEquipoDatos,
   ConsultaEntregasFiltros,
@@ -182,6 +183,24 @@ export function useLiberarFechas(trabajoId: string) {
   const guardar = useGuardarDetalle()
   return useMutation({
     mutationFn: () => api<TrabajoDetalle>(`/trabajos/${trabajoId}/fechas-fijas`, { method: 'DELETE' }),
+    onSuccess: guardar,
+  })
+}
+
+// ─── Aprobación del jurado ──────────────────────────────────
+
+export function useRegistrarAprobacion(trabajoId: string) {
+  const guardar = useGuardarDetalle()
+  return useMutation({
+    mutationFn: (datos: AprobacionDatos) => api<TrabajoDetalle>(`/trabajos/${trabajoId}/aprobacion`, { method: 'POST', body: datos }),
+    onSuccess: guardar,
+  })
+}
+
+export function useAnularAprobacion(trabajoId: string) {
+  const guardar = useGuardarDetalle()
+  return useMutation({
+    mutationFn: () => api<TrabajoDetalle>(`/trabajos/${trabajoId}/aprobacion`, { method: 'DELETE' }),
     onSuccess: guardar,
   })
 }

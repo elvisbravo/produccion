@@ -53,7 +53,7 @@ describe('Catálogo de tipos de trabajo (e2e)', () => {
 
   it('exige permiso y datos válidos', async () => {
     await http().get('/api/catalogos/tipos-trabajo').set(como('aux')).expect(403);
-    await http().post('/api/catalogos/tipos-trabajo').set(como('aux')).send({ nombre, maxIntegrantes: 1, diasGarantia: 0 }).expect(403);
+    await http().post('/api/catalogos/tipos-trabajo').set(como('aux')).send({ nombre, maxIntegrantes: 1, diasGarantia: 5 }).expect(403);
     const r = await http().post('/api/catalogos/tipos-trabajo').set(como('admin')).send({ nombre: ' ', maxIntegrantes: 6, diasGarantia: -1 }).expect(400);
     expect(r.body.errores.map((e: { campo: string }) => e.campo).sort()).toEqual(['diasGarantia', 'maxIntegrantes', 'nombre']);
   });
@@ -63,7 +63,14 @@ describe('Catálogo de tipos de trabajo (e2e)', () => {
     expect(tipo).toMatchObject({ nombre, maxIntegrantes: 2, diasGarantia: 20, activo: true, entregablesPlantilla: 0, trabajos: 0, prospectos: 0, posicion: ordenInicial.length + 1 });
     expect((await ofrecidos()).at(-1)).toBe(tipo.id);
     // Sin distinguir mayúsculas ni tildes
-    await http().post('/api/catalogos/tipos-trabajo').set(como('admin')).send({ nombre: `é2E tipo ${sufijo}`, maxIntegrantes: 1, diasGarantia: 0 }).expect(400);
+    await http().post('/api/catalogos/tipos-trabajo').set(como('admin')).send({ nombre: `é2E tipo ${sufijo}`, maxIntegrantes: 1, diasGarantia: 5 }).expect(400);
+  });
+
+  it('la garantía puede ser hasta la aprobación o no existir, y guarda solo su plazo', async () => {
+    const poner = (g: object, estado = 200) => http().put(`/api/catalogos/tipos-trabajo/${tipo.id}`).set(como('admin')).send({ nombre, maxIntegrantes: 2, ...g }).expect(estado);
+    expect((await poner({ garantia: 'hasta_aprobacion', diasGarantia: 20, mesesSinRespuesta: 6 })).body).toMatchObject({ garantia: 'hasta_aprobacion', diasGarantia: 0, mesesSinRespuesta: 6 });
+    expect((await poner({ garantia: 'sin_garantia' })).body).toMatchObject({ garantia: 'sin_garantia', diasGarantia: 0, mesesSinRespuesta: 0 });
+    expect((await poner({ garantia: 'por_dias', diasGarantia: 0 }, 400)).body.errores[0].campo).toBe('diasGarantia');
   });
 
   it('edita y cambia de lugar: la lista se numera de nuevo', async () => {
@@ -87,6 +94,6 @@ describe('Catálogo de tipos de trabajo (e2e)', () => {
     await http().patch(`/api/prospectos/${p.id}`).set(como('admin')).send({ ...datos(1), titulo: 'Editado' }).expect(200);
     await http().post(`/api/catalogos/tipos-trabajo/${tipo.id}/activar`).set(como('admin')).expect(201);
     expect(await ofrecidos()).toContain(tipo.id);
-    expect(await prisma.auditoria.count({ where: { entidad: 'tipo_trabajo', entidadId: tipo.id } })).toBe(5);
+    expect(await prisma.auditoria.count({ where: { entidad: 'tipo_trabajo', entidadId: tipo.id } })).toBe(7);
   });
 });

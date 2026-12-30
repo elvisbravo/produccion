@@ -20,6 +20,7 @@ import {
   type TrabajoListadoItem,
   type UsuarioResumen,
   type ValoracionItem,
+  type TerminosGarantia,
 } from '@grupoes/shared';
 import { AuditoriaService } from '../common/auditoria.service.js';
 import { contieneDigitos, contieneTodas, digitosDe, MAX_COINCIDENCIAS, palabrasDe } from '../common/busqueda.js';
@@ -27,6 +28,7 @@ import { siguienteCodigo } from '../common/correlativo.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { CAMPOS_PERSONA, PersonasService } from '../personas/personas.service.js';
+import { terminosDe } from './garantia.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificacionesService } from '../notificaciones/notificaciones.service.js';
 import { ProduccionService } from '../produccion/produccion.service.js';
@@ -132,7 +134,7 @@ export class TrabajosService {
     tx: Prisma.TransactionClient,
     p: {
       prospectoId: string;
-      prospecto: { codigo: string; etapaId: string; tipoTrabajoId: string; titulo: string | null; prioridadId: string; observaciones: string | null; detalles: string | null; tipoTrabajo: { diasGarantia: number } };
+      prospecto: { codigo: string; etapaId: string; tipoTrabajoId: string; titulo: string | null; prioridadId: string; observaciones: string | null; detalles: string | null; tipoTrabajo: TerminosGarantia };
       ganadaId: string;
       datos: Omit<ConvertirProspectoDatos, 'contrato'> & { contrato?: ConvertirProspectoDatos['contrato'] };
       pagos: PagoDatos[];
@@ -193,7 +195,7 @@ export class TrabajosService {
               fechaFirma: dia(datos.contrato.fechaFirma),
               montoTotal: datos.contrato.montoTotal,
               formaPago: datos.contrato.formaPago,
-              diasGarantia: prospecto.tipoTrabajo.diasGarantia,
+              ...terminosDe(prospecto.tipoTrabajo),
               observaciones: datos.contrato.observaciones ?? null,
               creadoPor: actor.usuarioId,
               cuotas: { create: datos.contrato.cuotas.map((c, i) => ({ numero: i + 1, monto: c.monto, vencimiento: dia(c.vencimiento) })) },
@@ -307,7 +309,9 @@ export class TrabajosService {
   private async filtroSeguimiento(seguimiento: Seguimiento, verMontos: boolean): Promise<Prisma.TrabajoWhereInput> {
     switch (seguimiento) {
       case 'entregado':
-        return { estado: 'finalizado' };
+        return { estado: 'finalizado', NOT: { aprobadoEn: null, contrato: { garantia: 'hasta_aprobacion' } } };
+      case 'por_aprobar':
+        return { estado: 'finalizado', aprobadoEn: null, contrato: { garantia: 'hasta_aprobacion' } };
       case 'urgente':
         return { estado: { notIn: ['finalizado', 'cancelado'] }, prioridad: { permiteInsercionUrgente: true } };
       case 'turnitin':

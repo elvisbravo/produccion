@@ -70,6 +70,7 @@ model Usuario {
   pausasCreadas            PausaTrabajo[]               @relation("PausaCreadaPor")
   valoraciones             ValoracionTrabajo[]          @relation("ValoracionPor")
   trabajosConFechasFijas   Trabajo[]                    @relation("TrabajoFechasFijasPor")
+  aprobacionesRegistradas  Trabajo[]                    @relation("TrabajoAprobacionPor")
   pausasReanudadas         PausaTrabajo[]               @relation("PausaReanudadaPor")
   horarios                 HorarioUsuario[]             @relation("HorarioDelUsuario")
   revisiones               Revision[]                   @relation("RevisionRevisor")
@@ -313,13 +314,25 @@ model Correlativo {
 // Catálogos
 // ─────────────────────────────────────────────────────────────
 
+enum TipoGarantia {
+  hasta_aprobacion
+  por_dias
+  sin_garantia
+
+  @@map("tipo_garantia")
+}
+
 model TipoTrabajo {
-  id             String  @id @default(uuid(7)) @db.Uuid
-  nombre         String  @unique @db.VarChar(80)
-  maxIntegrantes Int     @default(1) @map("max_integrantes")
-  diasGarantia   Int     @default(0) @map("dias_garantia")
-  orden          Int     @default(0)
-  activo         Boolean @default(true)
+  id                String       @id @default(uuid(7)) @db.Uuid
+  nombre            String       @unique @db.VarChar(80)
+  maxIntegrantes    Int          @default(1) @map("max_integrantes")
+  garantia          TipoGarantia @default(por_dias)
+  /// Solo «por días»: días desde la entrega final.
+  diasGarantia      Int          @default(0) @map("dias_garantia")
+  /// Solo «hasta la aprobación»: termina si el cliente no responde estos meses.
+  mesesSinRespuesta Int          @default(0) @map("meses_sin_respuesta")
+  orden             Int          @default(0)
+  activo            Boolean      @default(true)
 
   prospectos Prospecto[]
   trabajos   Trabajo[]
@@ -876,6 +889,10 @@ model Trabajo {
   fechasFijasMotivo String?       @map("fechas_fijas_motivo")
   fechasFijasPorId  String?       @map("fechas_fijas_por_id") @db.Uuid
   fechasFijasEn     DateTime?     @map("fechas_fijas_en") @db.Timestamptz(6)
+  /// Cuándo lo aprobó el jurado (termina la garantía «hasta la aprobación»).
+  aprobadoEn        DateTime?     @map("aprobado_en") @db.Date
+  aprobacionNota    String?       @map("aprobacion_nota") @db.VarChar(500)
+  aprobacionPorId   String?       @map("aprobacion_por_id") @db.Uuid
 
   creadoEn       DateTime  @default(now()) @map("creado_en") @db.Timestamptz(6)
   creadoPor      String?   @map("creado_por") @db.Uuid
@@ -887,6 +904,7 @@ model Trabajo {
   proveedor      Proveedor?       @relation(fields: [proveedorId], references: [id], onDelete: Restrict)
   actividadPlan  Actividad?       @relation("ActividadPlanTrabajo", fields: [actividadPlanId], references: [id])
   fechasFijasPor Usuario?         @relation("TrabajoFechasFijasPor", fields: [fechasFijasPorId], references: [id])
+  aprobacionPor  Usuario?         @relation("TrabajoAprobacionPor", fields: [aprobacionPorId], references: [id])
   tipoTrabajo    TipoTrabajo      @relation(fields: [tipoTrabajoId], references: [id])
   prioridad      PrioridadTrabajo @relation(fields: [prioridadId], references: [id])
   universidad    Universidad?     @relation(fields: [universidadId], references: [id])
@@ -999,18 +1017,20 @@ enum EstadoContrato {
 }
 
 model Contrato {
-  id            String         @id @default(uuid(7)) @db.Uuid
-  trabajoId     String         @unique @map("trabajo_id") @db.Uuid
-  fechaFirma    DateTime       @map("fecha_firma") @db.Date
-  montoTotal    Decimal        @map("monto_total") @db.Decimal(12, 2)
-  moneda        String         @default("PEN") @db.Char(3)
-  formaPago     FormaPago      @map("forma_pago")
-  /// Días de garantía copiados del tipo de trabajo al firmar.
-  diasGarantia  Int            @map("dias_garantia")
-  /// Se fija cuando el trabajo termina (fecha de entrega final + días de garantía).
-  finGarantia   DateTime?      @map("fin_garantia") @db.Date
-  estado        EstadoContrato @default(vigente)
-  observaciones String?
+  id                String         @id @default(uuid(7)) @db.Uuid
+  trabajoId         String         @unique @map("trabajo_id") @db.Uuid
+  fechaFirma        DateTime       @map("fecha_firma") @db.Date
+  montoTotal        Decimal        @map("monto_total") @db.Decimal(12, 2)
+  moneda            String         @default("PEN") @db.Char(3)
+  formaPago         FormaPago      @map("forma_pago")
+  /// Garantía copiada del tipo de trabajo al firmar.
+  garantia          TipoGarantia   @default(por_dias)
+  diasGarantia      Int            @map("dias_garantia")
+  mesesSinRespuesta Int            @default(0) @map("meses_sin_respuesta")
+  /// Sin uso: el vencimiento se calcula con las entregas (trabajos/garantia.ts).
+  finGarantia       DateTime?      @map("fin_garantia") @db.Date
+  estado            EstadoContrato @default(vigente)
+  observaciones     String?
 
   creadoEn  DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
   creadoPor String?  @map("creado_por") @db.Uuid
@@ -1549,6 +1569,8 @@ model ObservacionCliente {
   ronda         Int               @default(1)
   /// Lo que dijo el cliente, tal cual se registró.
   observaciones String
+  /// No la cubre la garantía: se cobra aparte.
+  seCobra       Boolean           @default(false) @map("se_cobra")
   estado        EstadoObservacion @default(por_valorar)
   creadaPorId   String            @map("creada_por_id") @db.Uuid
   creadaEn      DateTime          @default(now()) @map("creada_en") @db.Timestamptz(6)
