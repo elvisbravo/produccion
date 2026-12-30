@@ -571,4 +571,32 @@ describe('Observaciones del cliente: valoración, confirmación y programación 
       }),
     ).toBe(1);
   });
+
+  it('la garantía corre desde la primera entrega final y marca las observaciones que llegan después, sin impedirlas', async () => {
+    const ver = async () => (await http().get(`/api/trabajos/${trabajo.id}`).set(como('ana')).expect(200)).body as TrabajoDetalle;
+    // Sin entrega final todavía no corre
+    const { dias, hasta } = (await ver()).garantia!;
+    expect(dias).toBeGreaterThan(0);
+    expect(hasta).toBeNull();
+
+    const final = await prisma.entregable.findFirstOrThrow({ where: { trabajoId: trabajo.id, esFinal: true } });
+    const haceDias = (n: number) => new Date(Date.now() - n * 86_400_000);
+    await prisma.entregable.update({ where: { id: final.id }, data: { estado: 'entregado' } });
+    // La segunda entrega (una corrección) no renueva el plazo
+    await prisma.entregaCliente.createMany({ data: [haceDias(dias + 2), haceDias(1)].map((fecha) => ({ entregableId: final.id, enviadoPorId: ids.ana, canal: 'whatsapp', fecha })) });
+    expect((await ver()).garantia).toEqual({ dias, hasta: sumarDias(hoy, -2) });
+
+    await http().post(`/api/entregables/${final.id}/respuesta-cliente`).set(como('ana')).send({ conforme: false, observaciones: 'El jurado pide cambios' }).expect(201);
+    const o = (await abiertas('ana')).find((x) => x.entregable.id === final.id)!;
+    expect(o).toMatchObject({ estado: 'por_valorar', diasFueraDeGarantia: 2, garantia: { hasta: sumarDias(hoy, -2) } });
+    expect((await prisma.notificacion.findFirstOrThrow({ where: { usuarioId: ids.jefe, tipo: 'observacion.por_valorar' }, orderBy: { creadaEn: 'desc' } })).mensaje).toBe('Fuera de garantía. El jurado pide cambios');
+
+    // Un contrato sin garantía no la menciona ni marca nada
+    const imprimir = async () => ((await http().get(`/api/documentos/contrato/${trabajo.id}`).set(como('ana')).expect(200)).body as { texto: string }).texto;
+    expect(await imprimir()).toContain(`durante ${dias} días calendario`);
+    await prisma.contrato.update({ where: { trabajoId: trabajo.id }, data: { diasGarantia: 0 } });
+    expect((await ver()).garantia).toBeNull();
+    expect((await abiertas('ana')).every((x) => x.diasFueraDeGarantia === 0)).toBe(true);
+    expect(await imprimir()).not.toMatch(/garantía|0 días/);
+  });
 });

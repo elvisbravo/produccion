@@ -2,6 +2,7 @@ import { diaEnLima, seguimientoDe } from '@grupoes/shared';
 import type { AdicionalItem, ContratoDetalle, MiembroEquipo, PagoDetalle, TrabajoDetalle, TrabajoListadoItem } from '@grupoes/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 import { CAMPOS_PERSONA } from '../personas/personas.service.js';
+import { garantiaDeTrabajo, SELECCION_GARANTIA } from './garantia.js';
 import { centimosDe, detalleCuota, resumenCuenta, type CuotaCalculo } from './cuenta.js';
 
 const CAMPOS_USUARIO = { id: true, nombres: true, apellidos: true } as const;
@@ -27,6 +28,7 @@ export const INCLUIR_LISTADO = {
 
 export const INCLUIR_DETALLE = {
   prospecto: { select: { id: true, codigo: true, clienteDirecto: true } },
+  entregables: SELECCION_GARANTIA.entregables,
   proveedor: { select: { id: true, nombres: true, apellidos: true } },
   actividadPlan: { select: { nombre: true } },
   tipoTrabajo: { select: { id: true, nombre: true } },
@@ -159,7 +161,6 @@ function aContrato(c: NonNullable<TrabajoConDetalle['contrato']>, verMontos: boo
     moneda: c.moneda,
     formaPago: c.formaPago,
     diasGarantia: c.diasGarantia,
-    finGarantia: c.finGarantia ? soloFecha(c.finGarantia) : null,
     estado: c.estado,
     observaciones: c.observaciones,
     montoContrato: verMontos ? Number(c.montoTotal) : null,
@@ -218,6 +219,7 @@ export function aDetalle(
     equipo: t.equipo.filter((e) => !e.hasta).map(aMiembro),
     historialEquipo: t.equipo.filter((e) => e.hasta).map(aMiembro),
     contrato: t.contrato && permisos.verContrato ? aContrato(t.contrato, permisos.verMontos, hoy) : null,
+    garantia: garantiaDeTrabajo(t),
     eventos: t.eventos.map((e) => ({ id: e.id, tipo: e.tipo, detalle: e.detalle, usuario: e.usuario, fecha: e.fecha.toISOString() })),
     creadoEn: t.creadoEn.toISOString(),
     dioElEnfoque,

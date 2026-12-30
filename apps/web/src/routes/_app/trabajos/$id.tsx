@@ -1,11 +1,13 @@
 import {
   diaEnLima,
+  diasFueraDeGarantia,
   formatearContacto,
   formatearSoles,
   NOMBRE_FUNCION_EQUIPO,
   NOMBRE_METODO_PAGO,
   NOMBRE_TIPO_DOCUMENTO,
   type ContratoDetalle,
+  type GarantiaTrabajo,
   type PagoDetalle,
   type TrabajoDetalle,
 } from '@grupoes/shared'
@@ -136,7 +138,7 @@ function DetalleTrabajo() {
           <AvisoValoracion t={t} />
           <UrgenciaDelTrabajo trabajoId={t.id} cerrado={['finalizado', 'cancelado'].includes(t.estado)} />
           <SeccionEntregables t={t} />
-          {t.contrato && <Contrato contrato={t.contrato} trabajoId={t.id} deProveedor={Boolean(t.proveedor)} />}
+          {t.contrato && <Contrato contrato={t.contrato} garantia={t.garantia} trabajoId={t.id} deProveedor={Boolean(t.proveedor)} />}
           <CobroPendiente t={t} />
           <Card>
             <CardHeader>
@@ -277,7 +279,7 @@ function Equipo({ t }: { t: TrabajoDetalle }) {
   )
 }
 
-function Contrato({ contrato: c, trabajoId, deProveedor }: { contrato: ContratoDetalle; trabajoId: string; deProveedor: boolean }) {
+function Contrato({ contrato: c, garantia, trabajoId, deProveedor }: { contrato: ContratoDetalle; garantia: GarantiaTrabajo | null; trabajoId: string; deProveedor: boolean }) {
   const [pagando, setPagando] = useState(false)
   const [anulando, setAnulando] = useState<PagoDetalle | null>(null)
 
@@ -290,7 +292,8 @@ function Contrato({ contrato: c, trabajoId, deProveedor }: { contrato: ContratoD
             {deProveedor ? 'Registrado' : 'Firmado'} el {formatearFecha(c.fechaFirma)}
             {c.montoContrato !== null && ` por ${formatearSoles(c.montoContrato)}`} ·{' '}
             {c.formaPago === 'contado' ? 'al contado' : `${c.cuotas?.filter((q) => !q.adicional).length ?? ''} ${deProveedor ? 'pagos' : 'cuotas'}`}
-            {!deProveedor && ` · garantía de ${c.diasGarantia} días`}
+            {garantia &&
+              ` · garantía de ${garantia.dias} ${garantia.dias === 1 ? 'día' : 'días'}${garantia.hasta ? (diasFueraDeGarantia(garantia, diaEnLima()) > 0 ? `, venció el ${formatearFecha(garantia.hasta)}` : `, hasta el ${formatearFecha(garantia.hasta)}`) : ' desde la entrega final'}`}
           </CardDescription>
         </div>
         <div className="flex flex-wrap justify-end gap-2">

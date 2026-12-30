@@ -35,7 +35,7 @@ import {
   useValorarObservacion,
 } from '@/features/observaciones/api'
 import { ApiError } from '@/lib/api'
-import { duracion, formatearFechaHora, haceCuanto, nombreCompleto } from '@/lib/formato'
+import { duracion, formatearFecha, formatearFechaHora, haceCuanto, nombreCompleto } from '@/lib/formato'
 import { exigirPermiso } from '@/lib/guardas'
 import { usePermiso } from '@/lib/permisos'
 import { useSesion } from '@/stores/sesion'
@@ -122,7 +122,14 @@ function Observaciones() {
                     {o.trabajo.titulo ? `${o.trabajo.titulo} · ` : ''}Ronda {o.ronda} · registrada {haceCuanto(o.creadaEn)} por {nombreCompleto(o.creadaPor)}
                   </div>
                 </div>
-                <Badge variant={o.estado === 'por_valorar' ? 'default' : 'outline'}>{NOMBRE_ESTADO_OBSERVACION[o.estado]}</Badge>
+                <div className="flex flex-wrap gap-1.5">
+                  {o.diasFueraDeGarantia > 0 && (
+                    <Badge variant="outline" className="border-amber-400 text-amber-800 dark:border-amber-800 dark:text-amber-300">
+                      Fuera de garantía
+                    </Badge>
+                  )}
+                  <Badge variant={o.estado === 'por_valorar' ? 'default' : 'outline'}>{NOMBRE_ESTADO_OBSERVACION[o.estado]}</Badge>
+                </div>
               </div>
 
               <p className="whitespace-pre-line text-sm">{o.observaciones}</p>
@@ -138,6 +145,11 @@ function Observaciones() {
               )}
 
               <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
+                {o.diasFueraDeGarantia > 0 && o.garantia?.hasta && (
+                  <span>
+                    La garantía venció el {formatearFecha(o.garantia.hasta)}, {o.diasFueraDeGarantia} {o.diasFueraDeGarantia === 1 ? 'día' : 'días'} antes de registrarla
+                  </span>
+                )}
                 {o.tomadaPor && o.estado === 'por_valorar' && <span>La valora {nombreCompleto(o.tomadaPor)}</span>}
                 {o.minutosEstimados && <span>Tiempo estimado: {duracion(o.minutosEstimados)}{o.valoradaPor ? ` (${nombreCompleto(o.valoradaPor)})` : ''}</span>}
                 {o.entregaPropuesta && <span>Entrega propuesta: {formatearFechaHora(o.entregaPropuesta)}</span>}

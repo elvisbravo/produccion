@@ -1,6 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   CANALES_ENTREGA,
+  diaEnLima,
+  diasFueraDeGarantia,
   entregableSchema,
   entregarSchema,
   NOMBRE_CANAL_ENTREGA,
@@ -15,6 +17,7 @@ import {
   type EntregableItem,
   type EntregarDatos,
   type EntregarFormulario,
+  type GarantiaTrabajo,
   type OmitirTurnitinDatos,
   type ResultadoTurnitinDatos,
   type ResultadoTurnitinFormulario,
@@ -28,7 +31,7 @@ import {
   type TrabajoDetalle,
 } from '@grupoes/shared'
 import { useQuery } from '@tanstack/react-query'
-import { AlertCircle, Loader2 } from 'lucide-react'
+import { AlertCircle, Loader2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -44,7 +47,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { actividadesQuery } from '@/features/tareas/api'
-import { nombreCompleto } from '@/lib/formato'
+import { formatearFecha, nombreCompleto } from '@/lib/formato'
 import { aplicarErroresApi } from '@/lib/formularios'
 import { usePermiso } from '@/lib/permisos'
 import { useAgregarTarea, useCrearEntregable, useEditarEntregable, useEntregar, useOmitirTurnitin, useRespuestaCliente, useResultadoTurnitin, useRevisar } from '../api'
@@ -543,7 +546,8 @@ export function DialogoEntregar({ entregable, trabajo, abierto, onAbiertoChange 
   )
 }
 
-export function DialogoRespuestaCliente({ entregable, abierto, onAbiertoChange }: PropsDialogo & { entregable: EntregableItem }) {
+export function DialogoRespuestaCliente({ entregable, garantia, abierto, onAbiertoChange }: PropsDialogo & { entregable: EntregableItem; garantia: GarantiaTrabajo | null }) {
+  const fuera = diasFueraDeGarantia(garantia, diaEnLima())
   const responder = useRespuestaCliente(entregable.id)
   const [error, setError] = useState<string | null>(null)
   const form = useForm<RespuestaClienteFormulario, unknown, RespuestaClienteDatos>({
@@ -595,6 +599,14 @@ export function DialogoRespuestaCliente({ entregable, abierto, onAbiertoChange }
           />
           {!conforme && (
             <>
+              {fuera > 0 && (
+                <Alert className="border-amber-400 text-amber-900 dark:border-amber-800 dark:text-amber-200">
+                  <TriangleAlert />
+                  <AlertDescription className="text-current">
+                    Fuera de garantía: venció el {formatearFecha(garantia!.hasta!)} (hace {fuera} {fuera === 1 ? 'día' : 'días'}). Puedes registrarla igual; antes de confirmar el plazo, acuerda con el cliente si la corrección se cobra.
+                  </AlertDescription>
+                </Alert>
+              )}
               <Field data-invalid={Boolean(form.formState.errors.observaciones)}>
                 <FieldLabel htmlFor="resp-obs">
                   <span>

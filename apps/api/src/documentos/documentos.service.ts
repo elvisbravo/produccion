@@ -7,6 +7,7 @@ import {
   montoEnLetras,
   NOMBRE_METODO_PAGO,
   PLANTILLAS_POR_DEFECTO,
+  quitarParrafosCon,
   rellenarPlantilla,
   TIPOS_PLANTILLA,
   validaHasta,
@@ -191,7 +192,9 @@ export class DocumentosService {
       email: i.persona.email,
       esTitular: i.esTitular,
     }));
-    const texto = rellenarPlantilla(await this.plantilla('contrato'), {
+    const plantilla = await this.plantilla('contrato');
+    // Sin garantía, el contrato no la menciona.
+    const texto = rellenarPlantilla(c.diasGarantia > 0 ? plantilla : quitarParrafosCon(plantilla, 'dias_garantia'), {
       ...this.comunes(empresa),
       codigo: t.codigo,
       fecha_firma: fechaLarga(soloFecha(c.fechaFirma)),

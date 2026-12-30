@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { GarantiaTrabajo } from './garantia.js'
 import type { EntregableItem, TurnitinConfig } from './produccion.js'
 import { camposContacto, exigirContacto } from './celular.js'
 import { TIPOS_DOCUMENTO, validarDocumento, type Opcion, type PersonaResumen, type UsuarioResumen } from './prospectos.js'
@@ -515,7 +516,6 @@ export interface ContratoDetalle {
   moneda: string
   formaPago: FormaPago
   diasGarantia: number
-  finGarantia: string | null
   estado: 'vigente' | 'anulado'
   observaciones: string | null
   /** Monto firmado (sin adicionales); null si el usuario no puede ver montos. */
@@ -591,6 +591,8 @@ export interface TrabajoDetalle {
   equipo: MiembroEquipo[]
   historialEquipo: MiembroEquipo[]
   contrato: ContratoDetalle | null
+  /** Hasta cuándo se atienden sin costo las observaciones; nula si no hay contrato o no da garantía. */
+  garantia: GarantiaTrabajo | null
   eventos: TrabajoEventoItem[]
   creadoEn: string
   /** Quien dio el enfoque al prospecto (se sugiere para el equipo). */

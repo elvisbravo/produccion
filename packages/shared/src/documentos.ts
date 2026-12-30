@@ -89,7 +89,7 @@ export const VARIABLES_PLANTILLA: Record<TipoPlantilla, VariablePlantilla[]> = {
     { clave: 'monto', descripcion: 'Monto total', ejemplo: 'S/ 3,500.00' },
     { clave: 'monto_letras', descripcion: 'Monto total en letras', ejemplo: 'TRES MIL QUINIENTOS CON 00/100 SOLES' },
     { clave: 'forma_pago', descripcion: 'Al contado o en cuotas', ejemplo: 'en 3 cuotas' },
-    { clave: 'dias_garantia', descripcion: 'Días de garantía', ejemplo: '30' },
+    { clave: 'dias_garantia', descripcion: 'Días de garantía (si el contrato no da garantía, el párrafo que la usa no se imprime)', ejemplo: '30' },
     ...COMUNES,
   ],
   recibo: [
@@ -149,6 +149,54 @@ Este recibo es un comprobante interno de pago y no reemplaza a la boleta o factu
 /** Reemplaza las variables {clave}; las que no existen se dejan tal cual para que se noten. */
 export function rellenarPlantilla(plantilla: string, valores: Record<string, string>): string {
   return plantilla.replace(/\{([a-z_]+)\}/g, (original, clave: string) => (clave in valores ? valores[clave] : original))
+}
+
+const ORDINALES = ['Primera', 'Segunda', 'Tercera', 'Cuarta', 'Quinta', 'Sexta', 'Séptima', 'Octava', 'Novena', 'Décima']
+
+/**
+ * Quita del texto los párrafos (o puntos de lista) que usan una variable, y su título si la cláusula queda vacía;
+ * las cláusulas siguientes («Sexta: …») se numeran de nuevo. Sirve para lo que no aplica, como la garantía de 0 días.
+ */
+export function quitarParrafosCon(plantilla: string, clave: string): string {
+  const variable = `{${clave}}`
+  if (!plantilla.includes(variable)) return plantilla
+  const lineas = plantilla.replace(/\r\n/g, '\n').split('\n')
+  const esTitulo = (i: number) => lineas[i].trim().startsWith('# ')
+  const vacia = (i: number) => !lineas[i].trim()
+  const esTexto = (i: number) => i >= 0 && i < lineas.length && !vacia(i) && !esTitulo(i) && !lineas[i].trim().startsWith('- ')
+  const quitar = new Set<number>()
+  lineas.forEach((linea, i) => {
+    if (!linea.includes(variable)) return
+    quitar.add(i)
+    if (!esTexto(i)) return
+    for (let j = i - 1; esTexto(j); j--) quitar.add(j)
+    for (let j = i + 1; esTexto(j); j++) quitar.add(j)
+  })
+  // Una cláusula sin contenido pierde su título. En la última, lo que sigue tras un espacio es el cierre del documento.
+  const indices = lineas.map((_, i) => i)
+  const titulos = indices.filter(esTitulo)
+  for (const [n, t] of titulos.entries()) {
+    const ultima = n === titulos.length - 1
+    const fin = titulos[n + 1] ?? lineas.length
+    let cuerpo = indices.slice(t + 1, fin)
+    if (!cuerpo.some((i) => quitar.has(i))) continue
+    if (ultima) {
+      const corte = cuerpo.findIndex((i, k) => vacia(i) && cuerpo.slice(0, k).some((j) => !vacia(j)))
+      if (corte >= 0) cuerpo = cuerpo.slice(0, corte)
+    }
+    if (cuerpo.every((i) => vacia(i) || quitar.has(i))) quitar.add(t)
+  }
+  let quitadas = 0
+  const resultado: string[] = []
+  lineas.forEach((linea, i) => {
+    const ordinal = esTitulo(i) ? ORDINALES.findIndex((o) => new RegExp(`^# ${o}(?![a-záéíóúñ])`, 'i').test(linea.trim())) : -1
+    if (quitar.has(i)) {
+      if (ordinal >= 0) quitadas++
+      return
+    }
+    resultado.push(ordinal >= quitadas && quitadas > 0 ? linea.trim().replace(/^# \S+?(?=[:.\s]|$)/, `# ${ORDINALES[ordinal - quitadas]}`) : linea)
+  })
+  return resultado.join('\n').replace(/\n{3,}/g, '\n\n').trim()
 }
 
 export type BloquePlantilla = { tipo: 'titulo'; texto: string } | { tipo: 'parrafo'; lineas: string[] } | { tipo: 'lista'; items: string[] }

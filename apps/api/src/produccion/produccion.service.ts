@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   diaEnLima,
+  diasFueraDeGarantia,
   NOMBRE_CANAL_ENTREGA,
   ROLES_BASE,
   sumarDias,
@@ -28,6 +29,7 @@ import { AgendaService, aTareaEnCola, type ColaDeUsuario } from '../agenda/agend
 import { holgura, planificar, type PlanCola, type Segmento, type TareaEnCola } from '../agenda/cola.js';
 import { AuditoriaService } from '../common/auditoria.service.js';
 import { errorFechasFijas } from '../trabajos/fechas-fijas.error.js';
+import { garantiaDeTrabajo, SELECCION_GARANTIA } from '../trabajos/garantia.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { NotificacionesService } from '../notificaciones/notificaciones.service.js';
 import { ParametrosService } from '../parametros/parametros.service.js';
@@ -726,6 +728,7 @@ export class ProduccionService {
   }
 
   async respuestaCliente(entregableId: string, datos: RespuestaClienteDatos, actor: ActorProduccion): Promise<void> {
+    let fuera = 0;
     await this.prisma.$transaction(async (tx) => {
       const e = await this.entregable(tx, entregableId);
       if (e.estado !== 'entregado') throw new BadRequestException('El entregable no está en manos del cliente');
@@ -742,7 +745,8 @@ export class ProduccionService {
         const ronda = (await tx.observacionCliente.count({ where: { entregableId } })) + 1;
         await tx.observacionCliente.create({ data: { trabajoId: e.trabajoId, entregableId, ronda, observaciones: datos.observaciones!, creadaPorId: actor.usuarioId } });
       }
-      await this.evento(tx, e.trabajoId, `${e.nombre}: ${datos.conforme ? 'el cliente dio su conformidad' : 'el cliente dejó observaciones'}`, actor);
+      if (!datos.conforme) fuera = diasFueraDeGarantia(garantiaDeTrabajo(await tx.trabajo.findUniqueOrThrow({ where: { id: e.trabajoId }, select: SELECCION_GARANTIA })), diaEnLima());
+      await this.evento(tx, e.trabajoId, `${e.nombre}: ${datos.conforme ? 'el cliente dio su conformidad' : `el cliente dejó observaciones${fuera ? ' (fuera de garantía)' : ''}`}`, actor);
 
       // Cerrado el entregable final (y todos los demás), el trabajo termina.
       if (datos.conforme) {
@@ -759,7 +763,7 @@ export class ProduccionService {
       const e = await this.entregable(this.prisma, entregableId);
       await this.notificaciones.notificar(
         await this.notificaciones.conPermiso('observaciones.valorar'),
-        { tipo: 'observacion.por_valorar', titulo: `El cliente observó ${e.nombre} (${e.trabajo.codigo}): falta valorarlo`, mensaje: datos.observaciones ?? null, enlace: '/observaciones' },
+        { tipo: 'observacion.por_valorar', titulo: `El cliente observó ${e.nombre} (${e.trabajo.codigo}): falta valorarlo`, mensaje: `${fuera ? 'Fuera de garantía. ' : ''}${datos.observaciones ?? ''}` || null, enlace: '/observaciones' },
         actor.usuarioId,
       );
     }

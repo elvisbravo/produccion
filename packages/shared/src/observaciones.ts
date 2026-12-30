@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { GarantiaTrabajo } from './garantia.js'
 import type { UsuarioResumen } from './prospectos.js'
 
 const dia = z.iso.date('Fecha no válida')
@@ -117,6 +118,9 @@ export interface ObservacionItem {
   ronda: number
   /** Lo que dijo el cliente. */
   observaciones: string
+  /** Garantía del trabajo y cuántos días después de vencida se registró (0 = dentro del plazo). */
+  garantia: GarantiaTrabajo | null
+  diasFueraDeGarantia: number
   creadaEn: string
   creadaPor: UsuarioResumen
   trabajo: { id: string; codigo: string; titulo: string | null }

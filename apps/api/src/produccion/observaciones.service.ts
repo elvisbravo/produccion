@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   diaEnLima,
+  diasFueraDeGarantia,
   horaEnLima,
   instanteDesdeLima,
   proponerExtraSchema,
@@ -23,12 +24,13 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { NotificacionesService } from '../notificaciones/notificaciones.service.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { garantiaDeTrabajo, SELECCION_GARANTIA } from '../trabajos/garantia.js';
 import { ContingenciasService } from './contingencias.service.js';
 import { ExtrasService } from './extras.service.js';
 import { ProduccionService, type ActorProduccion } from './produccion.service.js';
 
 const incluir = {
-  trabajo: { select: { id: true, codigo: true, titulo: true, prospecto: { select: { responsable: { select: { id: true, nombres: true, apellidos: true } } } }, equipo: { where: { hasta: null, funcion: 'auxiliar_principal' as const }, select: { usuario: { select: { id: true, nombres: true, apellidos: true } } } } } },
+  trabajo: { select: { ...SELECCION_GARANTIA, id: true, codigo: true, titulo: true, prospecto: { select: { responsable: { select: { id: true, nombres: true, apellidos: true } } } }, equipo: { where: { hasta: null, funcion: 'auxiliar_principal' as const }, select: { usuario: { select: { id: true, nombres: true, apellidos: true } } } } } },
   entregable: { select: { id: true, nombre: true } },
   creadaPor: { select: { id: true, nombres: true, apellidos: true } },
   tomadaPor: { select: { id: true, nombres: true, apellidos: true } },
@@ -57,11 +59,14 @@ export class ObservacionesService {
   ) {}
 
   private aItem(o: Fila): ObservacionItem {
+    const garantia = garantiaDeTrabajo(o.trabajo);
     return {
       id: o.id,
       estado: o.estado,
       ronda: o.ronda,
       observaciones: o.observaciones,
+      garantia,
+      diasFueraDeGarantia: diasFueraDeGarantia(garantia, diaEnLima(o.creadaEn)),
       creadaEn: o.creadaEn.toISOString(),
       creadaPor: o.creadaPor,
       trabajo: { id: o.trabajo.id, codigo: o.trabajo.codigo, titulo: o.trabajo.titulo },

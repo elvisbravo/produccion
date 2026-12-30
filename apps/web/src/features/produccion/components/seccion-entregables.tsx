@@ -355,7 +355,7 @@ function Entregable({ t, e }: { t: TrabajoDetalle; e: EntregableItem }) {
       {dialogo === 'entregar' && <DialogoEntregar entregable={e} trabajo={t} abierto onAbiertoChange={cerrar} />}
       {dialogo === 'turnitin' && <DialogoResultadoTurnitin entregable={e} config={t.turnitin} abierto onAbiertoChange={cerrar} />}
       {dialogo === 'omitir' && <DialogoOmitirTurnitin entregable={e} abierto onAbiertoChange={cerrar} />}
-      {dialogo === 'respuesta' && <DialogoRespuestaCliente entregable={e} abierto onAbiertoChange={cerrar} />}
+      {dialogo === 'respuesta' && <DialogoRespuestaCliente entregable={e} garantia={t.garantia} abierto onAbiertoChange={cerrar} />}
     </li>
   )
 }

@@ -189,7 +189,7 @@ function DialogoTipoTrabajo({ tipo, total, onCerrar }: { tipo: TipoTrabajoAdmin 
             <Field data-invalid={Boolean(e.diasGarantia)}>
               <div className="flex items-center gap-1.5">
                 <FieldLabel htmlFor="tt-garantia">Garantía (días)</FieldLabel>
-                <Ayuda id="tt-garantia-ayuda" texto="Vale para los contratos que se registren desde ahora; los ya registrados conservan la suya." />
+                <Ayuda id="tt-garantia-ayuda" texto="Vale para los contratos que se registren desde ahora; los ya registrados conservan la suya. Se cuenta desde la entrega final. Con 0 no hay garantía y el contrato no la menciona." />
               </div>
               <Input id="tt-garantia" type="number" min={0} max={365} aria-describedby="tt-garantia-ayuda" aria-invalid={Boolean(e.diasGarantia)} {...form.register('diasGarantia')} />
               <FieldError errors={[e.diasGarantia]} />
