@@ -66,7 +66,7 @@ function DetalleTrabajo() {
           Trabajos
         </Link>
         <div className="flex flex-wrap items-start gap-4">
-          <div className="min-w-0 flex-1 space-y-2">
+          <div className="min-w-0 flex-1 basis-72 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-sm text-muted-foreground">{t.codigo}</span>
               <EtiquetasSeguimiento seguimiento={t.seguimiento} />
@@ -112,22 +112,24 @@ function DetalleTrabajo() {
               {t.titulo && ` · ${t.titulo}`}
             </p>
           </div>
-          <div className="flex flex-col items-end gap-1 text-right">
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-col sm:items-end sm:gap-1 sm:text-right">
             <BotonPausar t={t} />
             <BotonReprogramar t={t} />
             <BotonProgramarReunion t={t} />
             <BotonValorar t={t} />
             <BotonFijarFechas t={t} />
-            <span className="mt-1 text-sm text-muted-foreground">Entrega final</span>
-            <span className="font-semibold">{formatearFecha(t.fechaLimite)}</span>
-            <span className={cn('text-xs', dias < 0 ? 'text-red-700 dark:text-red-400' : dias <= 7 ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground')}>
-              {dias < 0 ? `Venció hace ${-dias} días` : dias === 0 ? 'Vence hoy' : `Faltan ${dias} días`}
-            </span>
+            <div className="mt-1 flex w-full flex-col gap-1 sm:w-auto sm:items-end">
+              <span className="text-sm text-muted-foreground">Entrega final</span>
+              <span className="font-semibold">{formatearFecha(t.fechaLimite)}</span>
+              <span className={cn('text-xs', dias < 0 ? 'text-red-700 dark:text-red-400' : dias <= 7 ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground')}>
+                {dias < 0 ? `Venció hace ${-dias} días` : dias === 0 ? 'Vence hoy' : `Faltan ${dias} días`}
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex flex-col gap-6">
           <AvisoEnEspera t={t} />
           <AvisoFechasFijas t={t} />
@@ -286,7 +288,7 @@ function Contrato({ contrato: c, trabajoId, deProveedor }: { contrato: ContratoD
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-4">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
         <div className="space-y-1.5">
           <CardTitle>{deProveedor ? 'Cobro al proveedor' : 'Contrato y pagos'}</CardTitle>
           <CardDescription>
@@ -426,7 +428,7 @@ function Monto({ etiqueta, valor, destacado, alerta }: { etiqueta: string; valor
 function DatosTrabajo({ t }: { t: TrabajoDetalle }) {
   return (
     <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-4">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
         <CardTitle>Datos del trabajo</CardTitle>
         <BotonEditarDatos t={t} />
       </CardHeader>

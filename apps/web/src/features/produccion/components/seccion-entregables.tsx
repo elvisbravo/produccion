@@ -210,7 +210,7 @@ function Entregable({ t, e }: { t: TrabajoDetalle; e: EntregableItem }) {
   return (
     <li className={cn('rounded-lg border', e.estado === 'cerrado' && 'bg-muted/30')}>
       <div className="flex flex-wrap items-start gap-3 p-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{e.nombre}</span>
             {e.esFinal && <Badge variant="secondary">Final</Badge>}
