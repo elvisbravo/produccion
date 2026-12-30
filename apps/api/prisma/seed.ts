@@ -158,7 +158,8 @@ async function sembrarCatalogos() {
     { nombre: 'Monografía', maxIntegrantes: 3, diasGarantia: 15, orden: 5 },
     { nombre: 'Trabajo de suficiencia profesional', maxIntegrantes: 1, diasGarantia: 30, orden: 6 },
   ];
-  await prisma.tipoTrabajo.createMany({ data: tiposTrabajo, skipDuplicates: true });
+  // Se administran en Catálogos: solo se cargan en una base nueva (si no, uno renombrado volvería a aparecer en cada actualización).
+  if ((await prisma.tipoTrabajo.count()) === 0) await prisma.tipoTrabajo.createMany({ data: tiposTrabajo });
 
   await prisma.prioridadTrabajo.createMany({
     data: [

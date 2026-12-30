@@ -20,3 +20,4 @@ export * from './reportes.js';
 export * from './documentos.js';
 export * from './comentarios.js';
 export * from './consulta-dni.js';
+export * from './tipos-trabajo.js';

@@ -84,7 +84,7 @@ function RegistrarClienteDirecto() {
     resolver: zodResolver(clienteDirectoSchema),
     defaultValues: {
       integrantes: [integranteVacio(true)],
-      tipoTrabajoId: catalogos.tiposTrabajo.find((t) => t.nombre === 'Tesis')?.id ?? '',
+      tipoTrabajoId: catalogos.tiposTrabajo[0]?.id ?? '',
       prioridadId: catalogos.prioridades.find((p) => p.porDefecto)?.id ?? '',
       responsableId: '',
       proveedorId: '',

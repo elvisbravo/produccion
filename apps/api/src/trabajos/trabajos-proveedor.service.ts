@@ -56,7 +56,7 @@ export class TrabajosProveedorService {
 
     const [proveedor, tipo, prioridad, nivel, universidad, carrera, actividad] = await Promise.all([
       this.prisma.proveedor.findFirst({ where: { id: datos.proveedorId, eliminadoEn: null }, select: { id: true, nombres: true, apellidos: true, activo: true } }),
-      this.prisma.tipoTrabajo.count({ where: { id: datos.tipoTrabajoId } }),
+      this.prisma.tipoTrabajo.count({ where: { id: datos.tipoTrabajoId, activo: true } }),
       this.prisma.prioridadTrabajo.count({ where: { id: datos.prioridadId } }),
       this.prisma.nivelAcademico.count({ where: { id: datos.nivelAcademicoId } }),
       this.prisma.universidad.count({ where: { id: datos.universidadId } }),

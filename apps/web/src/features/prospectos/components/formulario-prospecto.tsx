@@ -229,6 +229,9 @@ export function FormularioProspecto({ catalogos, prospecto, onGuardado, onCancel
                           <SelectValue placeholder="Seleccionar…" />
                         </SelectTrigger>
                         <SelectContent>
+                          {prospecto && !catalogos.tiposTrabajo.some((t) => t.id === prospecto.tipoTrabajo.id) && (
+                            <SelectItem value={prospecto.tipoTrabajo.id}>{prospecto.tipoTrabajo.nombre} (inactivo)</SelectItem>
+                          )}
                           {catalogos.tiposTrabajo.map((t) => (
                             <SelectItem key={t.id} value={t.id}>
                               {t.nombre}

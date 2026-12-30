@@ -4,21 +4,25 @@ import { createFileRoute } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight, Pencil, Plus, Power, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { actividadesAdminQuery, useCambiarActiva } from '@/features/catalogos/api'
 import { DialogoActividad } from '@/features/catalogos/components/dialogo-actividad'
+import { TiposTrabajo } from '@/features/catalogos/components/tipos-trabajo'
 import { ApiError } from '@/lib/api'
 import { exigirPermiso } from '@/lib/guardas'
 import { duracion } from '@/lib/formato'
 import { usePermiso } from '@/lib/permisos'
 
 export const Route = createFileRoute('/_app/catalogos/')({
+  validateSearch: z.object({ vista: z.enum(['tipos-trabajo']).optional().catch(undefined) }),
   beforeLoad: () => exigirPermiso('catalogos.ver'),
   component: Catalogos,
 })
@@ -27,6 +31,28 @@ const POR_PAGINA = 10
 const plano = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 function Catalogos() {
+  const { vista } = Route.useSearch()
+  const navigate = Route.useNavigate()
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 md:p-8">
+      <h1 className="text-2xl font-semibold tracking-tight">Catálogos</h1>
+      <Tabs value={vista ?? 'actividades'} onValueChange={(v) => void navigate({ search: { vista: v === 'tipos-trabajo' ? v : undefined }, replace: true })}>
+        <TabsList>
+          <TabsTrigger value="actividades">Actividades</TabsTrigger>
+          <TabsTrigger value="tipos-trabajo">Tipos de trabajo</TabsTrigger>
+        </TabsList>
+        <TabsContent value="actividades" className="mt-4">
+          <Actividades />
+        </TabsContent>
+        <TabsContent value="tipos-trabajo" className="mt-4">
+          <TiposTrabajo />
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}
+
+function Actividades() {
   const { data } = useQuery(actividadesAdminQuery)
   const puedeCrear = usePermiso('catalogos.crear')
   const puedeEditar = usePermiso('catalogos.editar')
@@ -39,7 +65,7 @@ function Catalogos() {
 
   // Se busca por nombre, tipo, participación o rol (sin distinguir tildes ni mayúsculas).
   const filtradas = useMemo(() => {
-    const palabras = plano(texto).split(/s+/).filter(Boolean)
+    const palabras = plano(texto).split(/\s+/).filter(Boolean)
     return (data?.actividades ?? []).filter((a) => {
       if (estado === 'activas' && !a.activa) return false
       if (estado === 'inactivas' && a.activa) return false
@@ -61,14 +87,11 @@ function Catalogos() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 md:p-8">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Actividades</h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            Lo que se puede programar: su tiempo estimado, quién puede hacerla (roles) y con qué prioridad se sugiere cada rol. Los cambios rigen para las tareas que se programen desde ahora.
-          </p>
-        </div>
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          Lo que se puede programar: su tiempo estimado, quién puede hacerla (roles) y con qué prioridad se sugiere cada rol. Los cambios rigen para las tareas que se programen desde ahora.
+        </p>
         {puedeCrear && data && (
           <Button onClick={() => setEditando('nueva')}>
             <Plus />

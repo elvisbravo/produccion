@@ -317,7 +317,7 @@ export class ProspectosService {
 
   async editar(id: string, datos: ProspectoDatos, actor: Actor): Promise<ProspectoDetalle> {
     const antes = await this.obtener(id, actor);
-    await this.validarReferencias(datos);
+    await this.validarReferencias(datos, antes.tipoTrabajo.id);
 
     await this.prisma.$transaction(async (tx) => {
       const personas = await this.resolverContactos(tx, datos, actor.usuarioId);
@@ -375,10 +375,10 @@ export class ProspectosService {
     return personas;
   }
 
-  /** Verifica que los catálogos elegidos existan y estén activos, con mensajes claros. */
-  private async validarReferencias(d: ProspectoDatos) {
+  /** Verifica que los catálogos elegidos existan y estén activos, con mensajes claros (al editar, se admite el tipo de trabajo que ya tenía aunque se haya desactivado). */
+  private async validarReferencias(d: ProspectoDatos, tipoActualId?: string) {
     const [tipo, prioridad, origen, nivel, universidad, carrera, referido] = await Promise.all([
-      this.prisma.tipoTrabajo.findFirst({ where: { id: d.tipoTrabajoId, activo: true } }),
+      this.prisma.tipoTrabajo.findFirst({ where: { id: d.tipoTrabajoId, ...(d.tipoTrabajoId !== tipoActualId && { activo: true }) } }),
       this.prisma.prioridadTrabajo.findFirst({ where: { id: d.prioridadId, activo: true }, select: { id: true } }),
       this.prisma.origenContacto.findFirst({ where: { id: d.origenId, activo: true }, select: { esReferido: true } }),
       d.nivelAcademicoId ? this.prisma.nivelAcademico.findFirst({ where: { id: d.nivelAcademicoId, activo: true }, select: { id: true } }) : true,

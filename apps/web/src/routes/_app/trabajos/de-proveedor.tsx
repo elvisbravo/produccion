@@ -57,7 +57,7 @@ function RegistrarTrabajoDeProveedor() {
     resolver: zodResolver(trabajoProveedorSchema),
     defaultValues: {
       proveedorId: proveedorInicial ?? '',
-      tipoTrabajoId: catalogos.tiposTrabajo.find((t) => t.nombre === 'Tesis')?.id ?? '',
+      tipoTrabajoId: catalogos.tiposTrabajo[0]?.id ?? '',
       titulo: '',
       prioridadId: catalogos.prioridades.find((p) => p.porDefecto)?.id ?? '',
       nivelAcademicoId: '',
