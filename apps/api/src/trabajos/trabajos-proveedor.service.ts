@@ -23,30 +23,36 @@ export class TrabajosProveedorService {
     private readonly auditoria: AuditoriaService,
   ) {}
 
-  /** El cobro se guarda como el contrato del trabajo (cuotas y pagos), sin documento ni garantía. */
-  private async crearCobro(tx: Prisma.TransactionClient, trabajoId: string, cobro: CobroDatos, hoy: string, actor: ActorTrabajo, codigo: string, diasGarantia = 0) {
-    await tx.contrato.create({
+  /** El cobro se guarda como el contrato del trabajo (cuotas y pagos), sin documento ni garantía. Devuelve su id. */
+  private async crearCobro(tx: Prisma.TransactionClient, trabajoId: string, cobro: CobroDatos, hoy: string, actor: ActorTrabajo, codigo: string, diasGarantia = 0): Promise<string> {
+    const contrato = await tx.contrato.create({
       data: {
         trabajoId,
-        fechaFirma: dia(hoy),
+        fechaFirma: dia(cobro.fecha ?? hoy),
         montoTotal: cobro.montoTotal,
         formaPago: cobro.formaPago,
         diasGarantia,
         creadoPor: actor.usuarioId,
         cuotas: { create: cobro.cuotas.map((c, i) => ({ numero: i + 1, monto: c.monto, vencimiento: dia(c.vencimiento) })) },
       },
+      select: { id: true },
     });
     await tx.trabajoEvento.create({
       data: { trabajoId, tipo: 'contrato', detalle: `Cobro registrado: ${formatearSoles(cobro.montoTotal)} en ${cobro.cuotas.length} ${cobro.cuotas.length === 1 ? 'pago' : 'pagos'}`, usuarioId: actor.usuarioId },
     });
     await this.auditoria.registrar({ usuarioId: actor.usuarioId, accion: 'registrar_cobro', entidad: 'trabajo', entidadId: trabajoId, despues: { codigo, ...cobro }, ip: actor.ip }, tx);
+    return contrato.id;
   }
 
   async registrar(datos: TrabajoProveedorDatos, actor: ActorTrabajo): Promise<TrabajoDetalle> {
     const efectivos = await this.permisos.efectivos(actor.usuarioId);
     if (datos.cobro && !('contratos.crear' in efectivos)) throw new ForbiddenException('No tienes permiso para registrar cobros');
+    if (datos.pagos.length > 0 && !('contratos.registrar_pago' in efectivos)) throw new ForbiddenException('No tienes permiso para registrar pagos');
     const hoy = diaEnLima();
-    if (datos.fechaLimite < hoy) throw errorCampo('fechaLimite', 'La fecha de entrega no puede ser anterior a hoy');
+    if (datos.cobro?.fecha && datos.cobro.fecha > hoy) throw errorCampo('cobro.fecha', 'La fecha del cobro no puede ser futura');
+    datos.pagos.forEach((p, i) => {
+      if (p.fecha > hoy) throw errorCampo(`pagos.${i}.fecha`, 'La fecha del pago no puede ser futura');
+    });
 
     const [proveedor, tipo, prioridad, nivel, universidad, carrera, actividad] = await Promise.all([
       this.prisma.proveedor.findFirst({ where: { id: datos.proveedorId, eliminadoEn: null }, select: { id: true, nombres: true, apellidos: true, activo: true } }),
@@ -83,7 +89,7 @@ export class TrabajosProveedorService {
           observaciones: datos.observaciones ?? null,
           actividadPlanId: datos.actividadId,
           minutosPlan: datos.minutosEstimados,
-          fechaInicio: dia(hoy),
+          fechaInicio: dia(datos.fechaInicio),
           fechaLimite: dia(datos.fechaLimite),
           creadoPor: actor.usuarioId,
         },
@@ -93,11 +99,14 @@ export class TrabajosProveedorService {
         data: {
           trabajoId: trabajo.id,
           tipo: 'creado',
-          detalle: `Trabajo registrado del proveedor ${proveedor.nombres} ${proveedor.apellidos}`,
+          detalle: `Trabajo registrado del proveedor ${proveedor.nombres} ${proveedor.apellidos}${datos.fechaLimite < hoy ? ' (ya vencido al registrarlo)' : ''}`,
           usuarioId: actor.usuarioId,
         },
       });
-      if (datos.cobro) await this.crearCobro(tx, trabajo.id, datos.cobro, hoy, actor, codigo);
+      if (datos.cobro) {
+        const contratoId = await this.crearCobro(tx, trabajo.id, datos.cobro, hoy, actor, codigo);
+        for (const pago of datos.pagos) await this.trabajos.registrarPagoTx(tx, contratoId, pago, actor);
+      }
       await this.auditoria.registrar({ usuarioId: actor.usuarioId, accion: 'crear', entidad: 'trabajo', entidadId: trabajo.id, despues: { ...datos, codigo }, ip: actor.ip }, tx);
       return trabajo.id;
     });
@@ -113,6 +122,7 @@ export class TrabajosProveedorService {
     if (!t.proveedorId && !t.prospecto?.clienteDirecto) throw new BadRequestException('Solo los trabajos de proveedores o de clientes registrados directo se cobran así: los demás llevan contrato');
     if (t.estado === 'cancelado') throw new BadRequestException('El trabajo está cancelado');
     if (t.contrato) throw new ConflictException('Este trabajo ya tiene un cobro registrado');
+    if (cobro.fecha && cobro.fecha > diaEnLima()) throw errorCampo('fecha', 'La fecha del cobro no puede ser futura');
     await this.prisma.$transaction((tx) => this.crearCobro(tx, trabajoId, cobro, diaEnLima(), actor, t.codigo, t.proveedorId ? 0 : t.tipoTrabajo.diasGarantia));
     return this.trabajos.obtener(trabajoId, actor.usuarioId);
   }

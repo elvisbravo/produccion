@@ -522,7 +522,7 @@ export class TrabajosService {
   }
 
   /** Registra el pago, lo reparte entre las cuotas (de la más antigua a la más nueva) y genera el recibo. */
-  private async registrarPagoTx(tx: Prisma.TransactionClient, contratoId: string, datos: PagoDatos, actor: ActorTrabajo): Promise<string> {
+  async registrarPagoTx(tx: Prisma.TransactionClient, contratoId: string, datos: PagoDatos, actor: ActorTrabajo): Promise<string> {
     // Bloquea el contrato para que dos pagos simultáneos no superen el saldo.
     await tx.$queryRaw`SELECT id FROM contrato WHERE id = ${contratoId}::uuid FOR UPDATE`;
     const contrato = await tx.contrato.findUnique({

@@ -2,11 +2,12 @@ import { diaEnLima, trabajoProveedorSchema, type TrabajoProveedorDatos, type Tra
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { AlertCircle, ArrowLeft, Loader2, Plus } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Loader2, Plus, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, FormProvider, useForm, useWatch, type FieldValues, type UseFormReturn } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { CampoTiempo } from '@/components/campo-tiempo'
 import { Requerido } from '@/components/requerido'
 import { SelectorRemoto } from '@/components/selector-remoto'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -23,7 +24,8 @@ import { DialogoProveedor } from '@/features/proveedores/components/dialogo-prov
 import { proveedoresQuery, useRegistrarTrabajoDeProveedor } from '@/features/proveedores/api'
 import { buscarCatalogo, catalogosProspectoQuery, crearEnCatalogo } from '@/features/prospectos/api'
 import { actividadesQuery } from '@/features/tareas/api'
-import { CamposCobro, cobroVacio } from '@/features/trabajos/components/cobro'
+import { CampoFechaCobro, CamposCobro, cobroVacio } from '@/features/trabajos/components/cobro'
+import { PagosRecibidos } from '@/features/trabajos/components/pagos-recibidos'
 import { duracion } from '@/lib/formato'
 import { aplicarErroresApi } from '@/lib/formularios'
 import { exigirPermiso } from '@/lib/guardas'
@@ -43,6 +45,7 @@ function RegistrarTrabajoDeProveedor() {
   const { data: proveedores } = useQuery(proveedoresQuery({ estado: 'activos', porPagina: 100 }))
   const { data: actividades = [] } = useQuery(actividadesQuery('cliente'))
   const puedeCobrar = usePermiso('contratos.crear')
+  const puedeRegistrarPago = usePermiso('contratos.registrar_pago')
   const puedeCrearProveedor = usePermiso('proveedores.crear')
   const registrar = useRegistrarTrabajoDeProveedor()
   const [error, setError] = useState<string | null>(null)
@@ -60,11 +63,13 @@ function RegistrarTrabajoDeProveedor() {
       nivelAcademicoId: '',
       universidadId: '',
       carreraId: '',
+      fechaInicio: diaEnLima(),
       fechaLimite: '',
       linkDrive: '',
       observaciones: '',
       actividadId: '',
       minutosEstimados: '' as unknown as number,
+      pagos: [],
     },
   })
   const { control, register, setValue, unregister, formState } = form
@@ -73,10 +78,22 @@ function RegistrarTrabajoDeProveedor() {
   const minutos = Number(useWatch({ control, name: 'minutosEstimados' }))
   const actividad = actividades.find((a) => a.id === actividadId)
 
+  const [fechaInicio, fechaLimite] = useWatch({ control, name: ['fechaInicio', 'fechaLimite'] })
+  const avisoEntrega = (() => {
+    const hoy = diaEnLima()
+    if (!fechaLimite || fechaLimite >= hoy) return null
+    if (fechaInicio && fechaLimite < fechaInicio) return 'La entrega es anterior al inicio: corrige la fecha de inicio con el día en que empezó el trabajo.'
+    const dias = Math.round((Date.parse(hoy) - Date.parse(fechaLimite)) / 86_400_000)
+    return `Esta entrega venció hace ${dias} ${dias === 1 ? 'día' : 'días'}: el trabajo se registrará como atrasado. No afectará la puntualidad del auxiliar.`
+  })()
+
   const alternarCobro = (v: boolean) => {
     setConCobro(v)
-    if (v) setValue('cobro', cobroVacio())
-    else unregister('cobro')
+    if (v) setValue('cobro', { fecha: diaEnLima(), ...cobroVacio() })
+    else {
+      unregister('cobro')
+      setValue('pagos', [])
+    }
   }
 
   const enviar = form.handleSubmit(async (datos) => {
@@ -86,7 +103,7 @@ function RegistrarTrabajoDeProveedor() {
       toast.success(`Trabajo ${trabajo.codigo} registrado`)
       void navigate({ to: '/trabajos/$id', params: { id: trabajo.id } })
     } catch (err) {
-      setError(aplicarErroresApi(err, form.setError, ['proveedorId', 'tipoTrabajoId', 'titulo', 'prioridadId', 'nivelAcademicoId', 'universidadId', 'carreraId', 'fechaLimite', 'linkDrive', 'observaciones', 'actividadId', 'minutosEstimados', 'cobro']))
+      setError(aplicarErroresApi(err, form.setError, ['proveedorId', 'tipoTrabajoId', 'titulo', 'prioridadId', 'nivelAcademicoId', 'universidadId', 'carreraId', 'fechaInicio', 'fechaLimite', 'linkDrive', 'observaciones', 'actividadId', 'minutosEstimados', 'cobro', 'pagos']))
     }
   })
 
@@ -128,7 +145,8 @@ function RegistrarTrabajoDeProveedor() {
                     control={control}
                     name="proveedorId"
                     render={({ field }) => (
-                      <Select value={field.value || undefined} onValueChange={field.onChange}>
+                      // Un proveedor recién creado aún no está en la lista: el selector avisaría "" y lo borraría.
+                      <Select value={field.value || undefined} onValueChange={(v) => v && field.onChange(v)}>
                         <SelectTrigger id="tp-proveedor" className="flex-1" aria-invalid={Boolean(e.proveedorId)}>
                           <SelectValue placeholder="Seleccionar…" />
                         </SelectTrigger>
@@ -216,7 +234,35 @@ function RegistrarTrabajoDeProveedor() {
                 <FieldError errors={[e.prioridadId]} />
               </Field>
 
-              <Field data-invalid={Boolean(e.nivelAcademicoId)}>
+              <Field data-invalid={Boolean(e.fechaInicio)}>
+                <FieldLabel htmlFor="tp-inicio">
+                  <span>
+                    Fecha de inicio <Requerido />
+                  </span>
+                </FieldLabel>
+                <Input id="tp-inicio" type="date" aria-invalid={Boolean(e.fechaInicio)} {...register('fechaInicio')} />
+                <FieldDescription>Si el trabajo ya empezó, pon la fecha real.</FieldDescription>
+                <FieldError errors={[e.fechaInicio]} />
+              </Field>
+
+              <Field data-invalid={Boolean(e.fechaLimite)}>
+                <FieldLabel htmlFor="tp-fecha">
+                  <span>
+                    Fecha de entrega <Requerido />
+                  </span>
+                </FieldLabel>
+                <Input id="tp-fecha" type="date" aria-invalid={Boolean(e.fechaLimite)} {...register('fechaLimite')} />
+                <FieldError errors={[e.fechaLimite]} />
+              </Field>
+
+              {avisoEntrega && (
+                <Alert className="sm:col-span-2">
+                  <TriangleAlert />
+                  <AlertDescription>{avisoEntrega}</AlertDescription>
+                </Alert>
+              )}
+
+              <Field data-invalid={Boolean(e.nivelAcademicoId)} className="sm:col-span-2">
                 <FieldLabel htmlFor="tp-nivel">
                   <span>
                     Nivel académico <Requerido />
@@ -241,16 +287,6 @@ function RegistrarTrabajoDeProveedor() {
                   )}
                 />
                 <FieldError errors={[e.nivelAcademicoId]} />
-              </Field>
-
-              <Field data-invalid={Boolean(e.fechaLimite)}>
-                <FieldLabel htmlFor="tp-fecha">
-                  <span>
-                    Fecha de entrega <Requerido />
-                  </span>
-                </FieldLabel>
-                <Input id="tp-fecha" type="date" min={diaEnLima()} aria-invalid={Boolean(e.fechaLimite)} {...register('fechaLimite')} />
-                <FieldError errors={[e.fechaLimite]} />
               </Field>
 
               <Field data-invalid={Boolean(e.universidadId)}>
@@ -370,12 +406,16 @@ function RegistrarTrabajoDeProveedor() {
                 <FieldError errors={[e.actividadId]} />
               </Field>
               <Field data-invalid={Boolean(e.minutosEstimados)}>
-                <FieldLabel htmlFor="tp-minutos">
+                <FieldLabel htmlFor="tp-horas">
                   <span>
-                    Tiempo estimado (minutos) <Requerido />
+                    Tiempo estimado <Requerido />
                   </span>
                 </FieldLabel>
-                <Input id="tp-minutos" type="number" inputMode="numeric" min={15} step={15} aria-invalid={Boolean(e.minutosEstimados)} {...register('minutosEstimados')} />
+                <Controller
+                  control={control}
+                  name="minutosEstimados"
+                  render={({ field }) => <CampoTiempo id="tp" valor={field.value} onCambio={field.onChange} invalido={Boolean(e.minutosEstimados)} />}
+                />
                 <FieldDescription>{Number.isFinite(minutos) && minutos > 0 ? duracion(minutos) : 'Se propone el de la actividad; puedes cambiarlo.'}</FieldDescription>
                 <FieldError errors={[e.minutosEstimados]} />
               </Field>
@@ -410,12 +450,15 @@ function RegistrarTrabajoDeProveedor() {
                 </Label>
               </CardHeader>
               {conCobro && (
-                <CardContent>
+                <CardContent className="flex flex-col gap-4">
+                  <CampoFechaCobro prefijo="cobro" />
                   <CamposCobro prefijo="cobro" />
                 </CardContent>
               )}
             </Card>
           )}
+
+          {puedeCobrar && puedeRegistrarPago && conCobro && <PagosRecibidos quien="proveedor" />}
 
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" asChild>

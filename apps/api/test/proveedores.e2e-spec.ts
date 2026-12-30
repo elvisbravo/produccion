@@ -9,6 +9,7 @@ import {
   type ColaPersona,
   type Paginado,
   type ProveedorItem,
+  type ReportePuntualidad,
   type TrabajoDetalle,
   type TrabajoListadoItem,
 } from '@grupoes/shared';
@@ -64,6 +65,7 @@ describe('Proveedores y sus trabajos (e2e)', () => {
       universidadId: academicos.universidadId,
       carreraId: academicos.carreraId,
       linkDrive: academicos.linkDrive,
+      fechaInicio: hoy,
       fechaLimite: sumarDias(hoy, 20),
       actividadId: revision.id,
       minutosEstimados: 120,
@@ -96,10 +98,12 @@ describe('Proveedores y sus trabajos (e2e)', () => {
     await http().post('/api/trabajos/de-proveedor').set(como('aux')).send({ proveedorId: proveedor.id, ...cuerpo }).expect(403);
     const vacio = await http().post('/api/trabajos/de-proveedor').set(como('prod')).send({ proveedorId: proveedor.id }).expect(400);
     expect(vacio.body.errores.map((e: { campo: string }) => e.campo)).toEqual(
-      expect.arrayContaining(['titulo', 'universidadId', 'carreraId', 'nivelAcademicoId', 'prioridadId', 'fechaLimite', 'linkDrive', 'actividadId', 'minutosEstimados']),
+      expect.arrayContaining(['titulo', 'universidadId', 'carreraId', 'nivelAcademicoId', 'prioridadId', 'fechaInicio', 'fechaLimite', 'linkDrive', 'actividadId', 'minutosEstimados']),
     );
     await enviar({ linkDrive: 'drive' }).expect(400);
-    await enviar({ fechaLimite: sumarDias(hoy, -1) }).expect(400);
+    // La entrega puede ser pasada, pero no anterior al inicio
+    const antes = await enviar({ fechaLimite: sumarDias(hoy, -1) }).expect(400);
+    expect(antes.body.errores.map((e: { campo: string }) => e.campo)).toContain('fechaLimite');
     await enviar({ minutosEstimados: 5 }).expect(400);
     await http().post('/api/trabajos/de-proveedor').set(como('prod')).send({ ...cuerpo, proveedorId: '0199a000-0000-7000-8000-000000000009' }).expect(400);
   });
@@ -178,6 +182,48 @@ describe('Proveedores y sus trabajos (e2e)', () => {
     expect(recibo.cliente.nombre).toBe(`E2E${sufijo} Quispe Ríos`);
     // El contrato impreso es solo de clientes
     await http().get(`/api/documentos/contrato/${trabajo.id}`).set(como('admin')).expect(400);
+  });
+
+  it('un trabajo atrasado: inicio y entrega pasados, con el cobro y los pagos ya recibidos en su fecha real', async () => {
+    const actividades = (await http().get('/api/catalogos/actividades').set(como('admin')).expect(200)).body as CatalogoActividades;
+    const base = {
+      proveedorId: proveedor.id,
+      ...cuerpo,
+      titulo: 'Trabajo atrasado',
+      actividadId: actividades.actividades.find((a) => a.nombre === 'Elaboración')!.id,
+      fechaInicio: sumarDias(hoy, -40),
+      fechaLimite: sumarDias(hoy, -12),
+    };
+    const cobro = { fecha: sumarDias(hoy, -40), montoTotal: 500, formaPago: 'contado', cuotas: [{ monto: 500, vencimiento: sumarDias(hoy, -20) }] };
+    const pagos = [{ monto: 200, fecha: sumarDias(hoy, -30), metodo: 'yape' }, { monto: 50, fecha: hoy, metodo: 'efectivo' }];
+    const enviar = (q: Quien, extra: Record<string, unknown>) => http().post('/api/trabajos/de-proveedor').set(como(q)).send({ ...base, ...extra });
+    const campos = (r: { body: { errores: { campo: string }[] } }) => r.body.errores.map((e) => e.campo);
+
+    expect(campos(await enviar('admin', { pagos }).expect(400))).toContain('pagos'); // pagos sin cobro
+    expect(campos(await enviar('admin', { cobro, pagos: [{ ...pagos[0], monto: 501 }] }).expect(400))).toContain('pagos');
+    expect(campos(await enviar('admin', { cobro, pagos: [{ ...pagos[0], fecha: sumarDias(hoy, -41) }] }).expect(400))).toContain('pagos.0.fecha');
+    expect(campos(await enviar('admin', { cobro, pagos: [pagos[0], { ...pagos[1], fecha: sumarDias(hoy, 1) }] }).expect(400))).toContain('pagos.1.fecha');
+    expect(campos(await enviar('admin', { cobro: { ...cobro, fecha: sumarDias(hoy, 1) } }).expect(400))).toContain('cobro.fecha');
+    await enviar('prod', { cobro, pagos }).expect(403);
+
+    const creado = (await enviar('admin', { cobro, pagos }).expect(201)).body as TrabajoDetalle;
+    expect(creado).toMatchObject({ fechaInicio: base.fechaInicio, fechaLimite: base.fechaLimite });
+    expect(creado.contrato).toMatchObject({ fechaFirma: cobro.fecha, montoContrato: 500 });
+    expect(creado.contrato!.pagos).toHaveLength(2);
+    expect(creado.contrato!.pagos!.map((p) => [p.monto, p.fecha])).toEqual(expect.arrayContaining([[200, pagos[0].fecha], [50, hoy]]));
+    expect(creado.eventos.map((e) => e.detalle).join(' ')).toContain('ya vencido al registrarlo');
+
+    // El plan nace con la entrega vencida y la tarea se coloca desde hoy
+    await http().put(`/api/trabajos/${creado.id}/equipo`).set(como('prod')).send({ auxiliarPrincipalId: ids.aux, auxiliaresApoyo: [], jefeResponsableId: ids.jefe }).expect(200);
+    const conPlan = (await http().post(`/api/trabajos/${creado.id}/plan`).set(como('prod')).expect(201)).body as TrabajoDetalle;
+    expect(conPlan.entregables[0].fechaLimite).toBe(base.fechaLimite);
+    expect(conPlan.entregables[0].finPlan! >= hoy).toBe(true);
+
+    // Ya estaba vencido al registrarlo: no baja la puntualidad del auxiliar
+    const reporte = (await http().get(`/api/reportes/puntualidad?desde=${sumarDias(hoy, -30)}&hasta=${hoy}`).set(como('prod')).expect(200)).body as ReportePuntualidad;
+    expect(reporte.registradosVencidos).toBeGreaterThanOrEqual(1);
+    expect(reporte.porAuxiliar.find((f) => f.clave === ids.aux)).toBeUndefined();
+    expect(reporte.atrasados.some((a) => a.trabajo.id === creado.id)).toBe(false);
   });
 
   it('un trabajo de cliente no se cobra por esta vía; desactivar al proveedor impide registrarle más trabajos', async () => {

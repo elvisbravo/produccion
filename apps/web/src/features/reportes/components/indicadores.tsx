@@ -62,6 +62,7 @@ export function ReportePuntualidadVista({ desde, hasta }: Props) {
       </div>
       <p className="text-sm text-muted-foreground">
         A tiempo = la primera entrega al cliente fue hasta la fecha límite. Los que aún no vencen y no se entregaron no cuentan todavía.
+        {data.registradosVencidos > 0 && ` Tampoco ${data.registradosVencidos === 1 ? 'cuenta 1 entregable de un trabajo que ya estaba vencido' : `cuentan ${data.registradosVencidos} entregables de trabajos que ya estaban vencidos`} al registrarlo en el sistema.`}
       </p>
       <div className="grid gap-6 lg:grid-cols-2">
         <TablaPuntualidad titulo="Por auxiliar" filas={data.porAuxiliar} />

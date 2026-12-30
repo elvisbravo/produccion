@@ -87,16 +87,20 @@ export class ReportesService {
 
   // ─── Puntualidad ─────────────────────────────────────────
 
-  /** Entregables con fecha límite en el periodo: a tiempo si su primera entrega al cliente fue hasta ese día. */
+  /**
+   * Entregables con fecha límite en el periodo: a tiempo si su primera entrega al cliente fue hasta ese día. No se evalúan los de
+   * trabajos que ya estaban vencidos al registrarlos: ese atraso no es de quien los recibió. Si se reprograman, vuelven a contar.
+   */
   async puntualidad(p: Periodo): Promise<ReportePuntualidad> {
     const hoy = diaEnLima();
-    const entregables = await this.prisma.entregable.findMany({
+    const encontrados = await this.prisma.entregable.findMany({
       where: { fechaLimite: { gte: aFecha(p.desde), lte: aFecha(p.hasta) }, trabajo: { estado: { not: 'cancelado' }, eliminadoEn: null } },
       include: {
         entregas: { orderBy: { fecha: 'asc' }, take: 1, select: { fecha: true } },
-        trabajo: { select: { id: true, codigo: true, tipoTrabajo: { select: { id: true, nombre: true } } } },
+        trabajo: { select: { id: true, codigo: true, fechaLimite: true, creadoEn: true, tipoTrabajo: { select: { id: true, nombre: true } } } },
       },
     });
+    const entregables = encontrados.filter((e) => soloFecha(e.trabajo.fechaLimite) >= diaEnLima(e.trabajo.creadoEn));
     const principales = await this.principales([...new Set(entregables.map((e) => e.trabajoId))]);
     const evaluados = entregables
       .map((e) => {
@@ -120,6 +124,7 @@ export class ReportesService {
       porAuxiliar: porAuxiliar.sort((a, b) => (a.porcentaje ?? 2) - (b.porcentaje ?? 2)),
       porTipo,
       porMes,
+      registradosVencidos: encontrados.length - entregables.length,
       atrasados: evaluados
         .filter((x) => !x.aTiempo)
         .sort((a, b) => b.diasAtraso - a.diasAtraso)

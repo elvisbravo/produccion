@@ -77,6 +77,8 @@ export type PagoDatos = z.output<typeof pagoSchema>
 /** Cobro de un trabajo de proveedor: lo paga el proveedor, en uno o varios pagos. */
 export const cobroSchema = z
   .object({
+    /** Cuándo se acordó el cobro (puede ser pasada); sin indicar, el día en que se registra. */
+    fecha: opcional(dia),
     montoTotal: monto('Ingresa el monto total'),
     formaPago: z.enum(FORMAS_PAGO),
     cuotas: z.array(z.object({ monto: monto(), vencimiento: z.string().min(1, 'Elige la fecha').pipe(dia) })).min(1, 'Agrega al menos un pago'),
@@ -96,28 +98,48 @@ export type CobroDatos = z.output<typeof cobroSchema>
 
 const idRequerido = (mensaje: string) => z.string({ error: mensaje }).min(1, mensaje).pipe(z.uuid(mensaje))
 
-/** Registro de un trabajo que entrega un proveedor (sin prospecto ni contrato). */
-export const trabajoProveedorSchema = z.object({
-  proveedorId: idRequerido('Elige al proveedor'),
-  tipoTrabajoId: idRequerido('Elige el tipo de trabajo'),
-  titulo: z.string({ error: 'Ingresa el título' }).trim().min(3, 'Ingresa el título del trabajo').max(300, 'Máximo 300 caracteres'),
-  prioridadId: idRequerido('Elige la prioridad'),
-  nivelAcademicoId: idRequerido('Elige el nivel académico'),
-  universidadId: idRequerido('Elige la universidad'),
-  carreraId: idRequerido('Elige la carrera'),
-  fechaLimite: z.string().min(1, 'Elige la fecha de entrega').pipe(dia),
-  linkDrive: z
-    .string({ error: 'Ingresa el enlace de Drive' })
-    .trim()
-    .min(1, 'Ingresa el enlace de Drive')
-    .pipe(z.url({ protocol: /^https?$/, error: 'Enlace no válido (debe empezar con https://)' }).max(500)),
-  observaciones: texto(5000),
-  /** La única actividad del trabajo y su tiempo estimado. */
-  actividadId: idRequerido('Elige la actividad'),
-  minutosEstimados: z.coerce.number('Indica el tiempo estimado').int('Número entero').min(15, 'Mínimo 15 minutos').max(60 * 200, 'Máximo 200 horas'),
-  /** Opcional: lo que se le cobra al proveedor. También se puede registrar después. */
-  cobro: cobroSchema.optional(),
-})
+/** Registro de un trabajo que entrega un proveedor (sin prospecto ni contrato). Las fechas pueden ser pasadas: se registran también trabajos atrasados. */
+export const trabajoProveedorSchema = z
+  .object({
+    proveedorId: idRequerido('Elige al proveedor'),
+    tipoTrabajoId: idRequerido('Elige el tipo de trabajo'),
+    titulo: z.string({ error: 'Ingresa el título' }).trim().min(3, 'Ingresa el título del trabajo').max(300, 'Máximo 300 caracteres'),
+    prioridadId: idRequerido('Elige la prioridad'),
+    nivelAcademicoId: idRequerido('Elige el nivel académico'),
+    universidadId: idRequerido('Elige la universidad'),
+    carreraId: idRequerido('Elige la carrera'),
+    fechaInicio: z.string({ error: 'Elige la fecha de inicio' }).min(1, 'Elige la fecha de inicio').pipe(dia),
+    fechaLimite: z.string({ error: 'Elige la fecha de entrega' }).min(1, 'Elige la fecha de entrega').pipe(dia),
+    linkDrive: z
+      .string({ error: 'Ingresa el enlace de Drive' })
+      .trim()
+      .min(1, 'Ingresa el enlace de Drive')
+      .pipe(z.url({ protocol: /^https?$/, error: 'Enlace no válido (debe empezar con https://)' }).max(500)),
+    observaciones: texto(5000),
+    /** La única actividad del trabajo y su tiempo estimado. */
+    actividadId: idRequerido('Elige la actividad'),
+    minutosEstimados: z.coerce.number('Indica el tiempo estimado').int('Número entero').min(15, 'Mínimo 15 minutos').max(60 * 200, 'Máximo 200 horas'),
+    /** Opcional: lo que se le cobra al proveedor. También se puede registrar después. */
+    cobro: cobroSchema.optional(),
+    /** Pagos que el proveedor ya hizo (con su fecha real); necesitan el cobro. */
+    pagos: z.array(pagoSchema).default([]),
+  })
+  .superRefine((d, ctx) => {
+    if (d.fechaLimite < d.fechaInicio) ctx.addIssue({ code: 'custom', path: ['fechaLimite'], message: 'No puede ser anterior a la fecha de inicio' })
+    if (d.pagos.length === 0) return
+    if (!d.cobro) {
+      ctx.addIssue({ code: 'custom', path: ['pagos'], message: 'Para registrar pagos indica el cobro (monto total)' })
+      return
+    }
+    const pagado = d.pagos.reduce((s, p) => s + aCentimos(p.monto), 0)
+    if (pagado > aCentimos(d.cobro.montoTotal)) {
+      ctx.addIssue({ code: 'custom', path: ['pagos'], message: `Los pagos (${formatearSoles(deCentimos(pagado))}) superan el total del cobro` })
+    }
+    const fechaCobro = d.cobro.fecha
+    d.pagos.forEach((p, i) => {
+      if (fechaCobro && p.fecha < fechaCobro) ctx.addIssue({ code: 'custom', path: ['pagos', i, 'fecha'], message: 'No puede ser anterior a la fecha del cobro' })
+    })
+  })
 export type TrabajoProveedorFormulario = z.input<typeof trabajoProveedorSchema>
 export type TrabajoProveedorDatos = z.output<typeof trabajoProveedorSchema>
 

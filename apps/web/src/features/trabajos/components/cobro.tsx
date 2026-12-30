@@ -136,6 +136,20 @@ export function CamposCobro({ prefijo = '' }: { prefijo?: string }) {
   )
 }
 
+/** Cuándo se acordó el cobro (campo `fecha` del cobro); puede ser un día pasado. */
+export function CampoFechaCobro({ prefijo = '' }: { prefijo?: string }) {
+  const { register, getFieldState, formState } = useFormContext<FieldValues>()
+  const ruta = prefijo ? `${prefijo}.fecha` : 'fecha'
+  const { error } = getFieldState(ruta, formState)
+  return (
+    <Field data-invalid={Boolean(error)} className="sm:max-w-xs">
+      <FieldLabel htmlFor={`${prefijo}-cobro-fecha`}>Fecha del cobro</FieldLabel>
+      <Input id={`${prefijo}-cobro-fecha`} type="date" max={diaEnLima()} aria-invalid={Boolean(error)} {...register(ruta)} />
+      <FieldError errors={[error]} />
+    </Field>
+  )
+}
+
 /** Cuadro de la ficha de un trabajo de proveedor que aún no tiene cobro. */
 export function CobroPendiente({ t }: { t: TrabajoDetalle }) {
   const [abierto, setAbierto] = useState(false)
@@ -163,7 +177,7 @@ export function CobroPendiente({ t }: { t: TrabajoDetalle }) {
 function DialogoCobro({ t, abierto, onAbiertoChange }: { t: TrabajoDetalle; abierto: boolean; onAbiertoChange: (a: boolean) => void }) {
   const registrar = useRegistrarCobro(t.id)
   const [error, setError] = useState<string | null>(null)
-  const form = useForm<CobroFormulario>({ resolver: zodResolver(cobroSchema), defaultValues: cobroVacio() })
+  const form = useForm<CobroFormulario>({ resolver: zodResolver(cobroSchema), defaultValues: { fecha: diaEnLima(), ...cobroVacio() } })
   const enviar = form.handleSubmit(async (datos) => {
     setError(null)
     try {
@@ -171,7 +185,7 @@ function DialogoCobro({ t, abierto, onAbiertoChange }: { t: TrabajoDetalle; abie
       toast.success(`Cobro de ${t.codigo} registrado`)
       onAbiertoChange(false)
     } catch (err) {
-      setError(aplicarErroresApi(err, form.setError, ['montoTotal', 'formaPago', 'cuotas']))
+      setError(aplicarErroresApi(err, form.setError, ['fecha', 'montoTotal', 'formaPago', 'cuotas']))
     }
   })
   return (
@@ -207,6 +221,7 @@ function DialogoCobro({ t, abierto, onAbiertoChange }: { t: TrabajoDetalle; abie
 function FormProviderCobro({ form }: { form: UseFormReturn<CobroFormulario> }) {
   return (
     <FormProvider {...(form as unknown as UseFormReturn<FieldValues>)}>
+      <CampoFechaCobro />
       <CamposCobro />
     </FormProvider>
   )

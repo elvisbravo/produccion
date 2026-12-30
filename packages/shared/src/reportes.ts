@@ -39,6 +39,8 @@ export interface ReportePuntualidad extends Periodo {
   porAuxiliar: FilaPuntualidad[]
   porTipo: FilaPuntualidad[]
   porMes: FilaPuntualidad[]
+  /** Entregables que no se evalúan: su trabajo ya estaba vencido cuando se registró en el sistema. */
+  registradosVencidos: number
   /** Entregados tarde o vencidos sin entregar. */
   atrasados: {
     id: string

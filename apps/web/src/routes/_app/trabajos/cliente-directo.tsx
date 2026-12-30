@@ -1,8 +1,6 @@
 import {
   clienteDirectoSchema,
   diaEnLima,
-  METODOS_PAGO,
-  NOMBRE_METODO_PAGO,
   NOMBRE_TIPO_DOCUMENTO,
   TIPOS_DOCUMENTO,
   type ClienteDirectoDatos,
@@ -17,6 +15,7 @@ import { AlertCircle, ArrowLeft, Loader2, Plus, Trash2, TriangleAlert } from 'lu
 import { useEffect, useState } from 'react'
 import { Controller, FormProvider, useFieldArray, useForm, useFormContext, useWatch, type FieldValues, type UseFormReturn } from 'react-hook-form'
 import { toast } from 'sonner'
+import { CampoTiempo } from '@/components/campo-tiempo'
 import { Requerido } from '@/components/requerido'
 import { SelectorRemoto } from '@/components/selector-remoto'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -37,6 +36,7 @@ import { candidatosEquipoQuery, responsablesClienteDirectoQuery, useRegistrarCli
 import { useDebounce } from '@/hooks/use-debounce'
 import { duracion, formatearFecha, formatearFechaHora } from '@/lib/formato'
 import { CamposCobro, cobroVacio } from '@/features/trabajos/components/cobro'
+import { PagosRecibidos } from '@/features/trabajos/components/pagos-recibidos'
 import { aplicarErroresApi } from '@/lib/formularios'
 import { exigirPermiso } from '@/lib/guardas'
 
@@ -125,7 +125,6 @@ function RegistrarClienteDirecto() {
   }
   const e = formState.errors
   const integrantes = useFieldArray({ control, name: 'integrantes' })
-  const pagos = useFieldArray({ control, name: 'pagos' })
   const tipoTrabajoId = useWatch({ control, name: 'tipoTrabajoId' })
   const tipo = catalogos.tiposTrabajo.find((t) => t.id === tipoTrabajoId)
   const maxIntegrantes = Math.min(tipo?.maxIntegrantes ?? 5, 5)
@@ -577,20 +576,7 @@ function RegistrarClienteDirecto() {
                   <Controller
                     control={control}
                     name="programacion.minutosEstimados"
-                    render={({ field }) => {
-                      const total = field.value as unknown as number | ''
-                      const horas = total === '' || total === undefined ? '' : String(Math.floor(Number(total) / 60))
-                      const mins = total === '' || total === undefined ? '' : String(Number(total) % 60)
-                      const cambiar = (h: string, m: string) => field.onChange(h === '' && m === '' ? '' : (Number(h) || 0) * 60 + (Number(m) || 0))
-                      return (
-                        <div className="flex items-center gap-2">
-                          <Input id="cd-horas" type="number" inputMode="numeric" min={0} max={999} placeholder="0" className="w-20" value={horas} onChange={(ev) => cambiar(ev.target.value, mins)} aria-invalid={Boolean(e.programacion?.minutosEstimados)} />
-                          <span className="text-sm text-muted-foreground">h</span>
-                          <Input id="cd-minutos" type="number" inputMode="numeric" min={0} max={59} step={5} placeholder="0" className="w-20" value={mins} onChange={(ev) => cambiar(horas, ev.target.value)} aria-label="Minutos" aria-invalid={Boolean(e.programacion?.minutosEstimados)} />
-                          <span className="text-sm text-muted-foreground">min</span>
-                        </div>
-                      )
-                    }}
+                    render={({ field }) => <CampoTiempo id="cd" valor={field.value} onCambio={field.onChange} invalido={Boolean(e.programacion?.minutosEstimados)} />}
                   />
                   <FieldDescription>{tiempoActividad > 0 ? `${duracion(tiempoActividad)} · se propone el del catálogo; puedes cambiarlo.` : 'Se propone el de la actividad; puedes cambiarlo.'}</FieldDescription>
                   <FieldError errors={[e.programacion?.minutosEstimados]} />
@@ -691,70 +677,7 @@ function RegistrarClienteDirecto() {
             )}
           </Card>
 
-          {conContrato && (
-          <Card>
-            <CardHeader className="flex flex-row items-start justify-between gap-4">
-              <div className="space-y-1.5">
-                <CardTitle>Pagos ya recibidos</CardTitle>
-                <CardDescription>Lo que el cliente ya pagó, con su fecha real. Se genera su recibo y se descuenta del saldo.</CardDescription>
-              </div>
-              <Button type="button" variant="outline" size="sm" onClick={() => pagos.append({ monto: '' as unknown as number, fecha: hoy, metodo: 'yape', numeroOperacion: '', observaciones: '' })}>
-                <Plus />
-                Agregar pago
-              </Button>
-            </CardHeader>
-            {pagos.fields.length > 0 && (
-              <CardContent className="flex flex-col gap-3">
-                {pagos.fields.map((f, i) => {
-                  const ep = e.pagos?.[i]
-                  return (
-                    <div key={f.id} className="grid items-start gap-3 sm:grid-cols-[1fr_1fr_1fr_1fr_auto]">
-                      <Field data-invalid={Boolean(ep?.monto)}>
-                        <FieldLabel htmlFor={`pg-${i}-monto`}>Monto (S/)</FieldLabel>
-                        <Input id={`pg-${i}-monto`} type="number" inputMode="decimal" step="0.01" aria-invalid={Boolean(ep?.monto)} {...register(`pagos.${i}.monto`)} />
-                        <FieldError errors={[ep?.monto]} />
-                      </Field>
-                      <Field data-invalid={Boolean(ep?.fecha)}>
-                        <FieldLabel htmlFor={`pg-${i}-fecha`}>Fecha</FieldLabel>
-                        <Input id={`pg-${i}-fecha`} type="date" max={hoy} aria-invalid={Boolean(ep?.fecha)} {...register(`pagos.${i}.fecha`)} />
-                        <FieldError errors={[ep?.fecha]} />
-                      </Field>
-                      <Field>
-                        <FieldLabel htmlFor={`pg-${i}-metodo`}>Método</FieldLabel>
-                        <Controller
-                          control={control}
-                          name={`pagos.${i}.metodo`}
-                          render={({ field }) => (
-                            <Select value={field.value} onValueChange={field.onChange}>
-                              <SelectTrigger id={`pg-${i}-metodo`} className="w-full">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {METODOS_PAGO.map((m) => (
-                                  <SelectItem key={m} value={m}>
-                                    {NOMBRE_METODO_PAGO[m]}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          )}
-                        />
-                      </Field>
-                      <Field>
-                        <FieldLabel htmlFor={`pg-${i}-op`}>N.º de operación</FieldLabel>
-                        <Input id={`pg-${i}-op`} {...register(`pagos.${i}.numeroOperacion`)} />
-                      </Field>
-                      <Button type="button" variant="ghost" size="icon-sm" className="mt-7" aria-label={`Quitar el pago ${i + 1}`} onClick={() => pagos.remove(i)}>
-                        <Trash2 />
-                      </Button>
-                    </div>
-                  )
-                })}
-                {err(e.pagos?.root) ?? err(e.pagos as { message?: string }) ? <p className="text-sm text-destructive">{err(e.pagos?.root) ?? err(e.pagos as { message?: string })}</p> : null}
-              </CardContent>
-            )}
-          </Card>
-          )}
+          {conContrato && <PagosRecibidos quien="cliente" />}
 
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" asChild>
