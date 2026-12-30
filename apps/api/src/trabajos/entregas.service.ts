@@ -18,7 +18,7 @@ const lunesDe = (dia: string) => sumarDias(dia, -((new Date(`${dia}T12:00:00Z`).
 
 /**
  * Tablero de entregas: una fila por trabajo con la actividad que toca ahora, quién la hace, cuándo se entrega y la nota del equipo,
- * agrupado por día de entrega (como la hoja de control del equipo).
+ * agrupado por día de entrega (como la hoja de control del equipo). En el periodo actual se agregan las atrasadas de antes.
  */
 @Injectable()
 export class EntregasService {
@@ -43,6 +43,7 @@ export class EntregasService {
         where: { eliminadoEn: null, estado: { notIn: ['finalizado', 'cancelado'] }, ...(await this.trabajos.filtroVisibles(usuarioId)) },
         include: {
           ...INCLUIR_LISTADO,
+          entregables: { select: { estado: true } },
           prospecto: { select: { responsable: { select: CAMPOS_USUARIO } } },
           tareas: {
             where: { estado: { in: ['pendiente', 'en_proceso'] } },
@@ -74,6 +75,9 @@ export class EntregasService {
       const item = aListado(t, verMontos, hoy);
       const plan = actual ? planes.get(actual.id) : undefined;
       const hechos = actual ? minutosReales(actual.tiempos, ahora) : 0;
+      const entregaInterna = soloFecha(actual?.entregable?.fechaLimite ?? t.fechaLimite);
+      // Si ya se envió todo y solo falta la respuesta del cliente, no hay atraso.
+      const sinEntregar = t.entregables.length === 0 || t.entregables.some((e) => !['entregado', 'cerrado'].includes(e.estado));
       return {
         trabajo: item,
         actividad: actual
@@ -83,24 +87,29 @@ export class EntregasService {
         asistente: t.prospecto?.responsable ?? null,
         enlace: t.linkDrive,
         entregaCliente: soloFecha(t.fechaLimite),
-        entregaInterna: soloFecha(actual?.entregable?.fechaLimite ?? t.fechaLimite),
+        entregaInterna,
         inicio: plan?.plan?.inicio ?? null,
         fin: plan?.plan?.fin ?? null,
         semaforo: plan?.semaforo ?? null,
         revisarTiempos: actual ? hechos > actual.minutosEstimados : false,
+        diasAtraso: sinEntregar && entregaInterna < hoy ? Math.round((Date.parse(hoy) - Date.parse(entregaInterna)) / 86_400_000) : 0,
         nota: t.notaEntrega,
       };
     });
 
-    const visibles = filas.filter(
+    const filtradas = filas.filter(
       (f) =>
-        f.entregaInterna >= desde &&
-        f.entregaInterna <= hasta &&
         (!consulta.auxiliarId || f.auxiliares.some((a) => a.id === consulta.auxiliarId) || f.trabajo.auxiliarPrincipal?.id === consulta.auxiliarId) &&
         (!consulta.jefeId || f.trabajo.jefeResponsable?.id === consulta.jefeId) &&
         (!consulta.asistenteId || f.asistente?.id === consulta.asistenteId) &&
         (!consulta.seguimiento || f.trabajo.seguimiento.principal === consulta.seguimiento || f.trabajo.seguimiento.etiquetas.includes(consulta.seguimiento)),
     );
+
+    const visibles = filtradas.filter((f) => f.entregaInterna >= desde && f.entregaInterna <= hasta);
+    const atrasados =
+      desde <= hoy && hoy <= hasta
+        ? filtradas.filter((f) => f.diasAtraso > 0 && f.entregaInterna < desde).sort((a, b) => b.diasAtraso - a.diasAtraso || a.trabajo.codigo.localeCompare(b.trabajo.codigo))
+        : [];
 
     const dias: DiaEntregas[] = [];
     for (let fecha = desde; fecha <= hasta; fecha = sumarDias(fecha, 1)) {
@@ -111,7 +120,7 @@ export class EntregasService {
         .sort((a, b) => (a.inicio ?? '9').localeCompare(b.inicio ?? '9') || a.trabajo.codigo.localeCompare(b.trabajo.codigo));
       if (delDia.length > 0 || feriado || cumpleanos.length > 0) dias.push({ fecha, feriado: feriado ? { nombre: feriado.nombre, medioDia: feriado.medioDia } : null, cumpleanos, filas: delDia });
     }
-    return { desde, hasta, dias };
+    return { desde, hasta, atrasados, dias };
   }
 
   /** La nota corta del tablero (vacía = quitarla). */

@@ -13,7 +13,7 @@ import {
 } from '@grupoes/shared'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { CalendarRange, ChevronLeft, ChevronRight, ClipboardList, Download, ExternalLink, Gift, PartyPopper, Pencil, UserRoundCog } from 'lucide-react'
+import { CalendarRange, ChevronLeft, ChevronRight, ClipboardList, Download, ExternalLink, Gift, PartyPopper, Pencil, TriangleAlert, UserRoundCog } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -87,7 +87,7 @@ function TableroEntregasPantalla() {
   const puedeExportar = usePermiso('entregas.exportar')
   const ir = (cambio: Partial<{ dia: string | undefined; auxiliarId: string | undefined; jefeId: string | undefined; asistenteId: string | undefined; seguimiento: Seguimiento | undefined }>) =>
     void navigate({ search: (s) => ({ ...s, ...cambio }), replace: true })
-  const filas = data?.dias.reduce((n, d) => n + d.filas.length, 0) ?? 0
+  const filas = data ? data.dias.reduce((n, d) => n + d.filas.length, data.atrasados.length) : 0
 
   return (
     <div className="mx-auto flex w-full max-w-[110rem] flex-col gap-6 p-4 md:p-8">
@@ -95,7 +95,7 @@ function TableroEntregasPantalla() {
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">Entregas</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
-            Un trabajo por fila, con la actividad que toca ahora, quién la hace y cuándo se entrega, agrupado por día de entrega. El color es el estado del trabajo.
+            Un trabajo por fila, con la actividad que toca ahora, quién la hace y cuándo se entrega, agrupado por día de entrega. Esta semana muestra primero lo atrasado de semanas anteriores. El color es el estado del trabajo.
           </p>
         </div>
         {puedeExportar && (
@@ -107,7 +107,7 @@ function TableroEntregasPantalla() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <Button variant="outline" size="icon" aria-label="Semana anterior" onClick={() => ir({ dia: sumarDias(dia, -7) })}>
             <ChevronLeft />
           </Button>
@@ -146,6 +146,8 @@ function TableroEntregasPantalla() {
         </details>
       </div>
 
+      {data && data.atrasados.length > 0 && <Atrasados filas={data.atrasados} />}
+
       {isPending ? (
         <Skeleton className="h-64" />
       ) : !data || data.dias.length === 0 ? (
@@ -155,7 +157,7 @@ function TableroEntregasPantalla() {
               <ClipboardList />
             </EmptyMedia>
             <EmptyTitle>No hay entregas esta semana</EmptyTitle>
-            <EmptyDescription>Prueba con otra semana o quita los filtros.</EmptyDescription>
+            <EmptyDescription>{data?.atrasados.length ? 'Solo queda lo atrasado de semanas anteriores.' : 'Prueba con otra semana o quita los filtros.'}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
@@ -183,6 +185,51 @@ function Selector({ etiqueta, todos, valor, opciones, onCambio }: { etiqueta: st
   )
 }
 
+/** Lo que venció en semanas anteriores y sigue sin entregarse: va antes que los días de esta semana. */
+function Atrasados({ filas }: { filas: EntregaFila[] }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-red-700 dark:text-red-400">
+        <TriangleAlert className="size-4" />
+        Atrasados
+        <span className="text-sm font-normal text-muted-foreground">
+          · {filas.length} {filas.length === 1 ? 'entrega vencida' : 'entregas vencidas'} de semanas anteriores
+        </span>
+      </h2>
+      <TablaEntregas filas={filas} />
+    </section>
+  )
+}
+
+function TablaEntregas({ filas }: { filas: EntregaFila[] }) {
+  return (
+    <div className="overflow-x-auto rounded-xl border bg-card">
+      <Table className="min-w-[88rem]">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Actividad</TableHead>
+            <TableHead>Horas</TableHead>
+            <TableHead>Cliente</TableHead>
+            <TableHead>Enlace</TableHead>
+            <TableHead>Entrega por el cliente</TableHead>
+            <TableHead>Jefe de valoración</TableHead>
+            <TableHead>Auxiliar</TableHead>
+            <TableHead>Inicio</TableHead>
+            <TableHead>Entrega</TableHead>
+            <TableHead>Asistente</TableHead>
+            <TableHead>Nota</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {filas.map((f) => (
+            <Fila key={f.trabajo.id} f={f} />
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
 function Dia({ dia, hoy }: { dia: DiaEntregas; hoy: string }) {
   return (
     <section className="flex flex-col gap-2">
@@ -206,32 +253,7 @@ function Dia({ dia, hoy }: { dia: DiaEntregas; hoy: string }) {
           Cumpleaños {dia.cumpleanos.join(', ')}
         </div>
       )}
-      {dia.filas.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border bg-card">
-          <Table className="min-w-[88rem]">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Actividad</TableHead>
-                <TableHead>Horas</TableHead>
-                <TableHead>Cliente</TableHead>
-                <TableHead>Enlace</TableHead>
-                <TableHead>Entrega por el cliente</TableHead>
-                <TableHead>Jefe de valoración</TableHead>
-                <TableHead>Auxiliar</TableHead>
-                <TableHead>Inicio</TableHead>
-                <TableHead>Entrega</TableHead>
-                <TableHead>Asistente</TableHead>
-                <TableHead>Nota</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {dia.filas.map((f) => (
-                <Fila key={f.trabajo.id} f={f} />
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
+      {dia.filas.length > 0 && <TablaEntregas filas={dia.filas} />}
     </section>
   )
 }
@@ -317,7 +339,10 @@ function Fila({ f }: { f: EntregaFila }) {
           )}
         </span>
       </TableCell>
-      <TableCell className="whitespace-nowrap">{formatearFecha(f.entregaInterna)}</TableCell>
+      <TableCell className="whitespace-nowrap">
+        {formatearFecha(f.entregaInterna)}
+        {f.diasAtraso > 0 && <div className="text-xs font-medium text-red-700 dark:text-red-400">{f.diasAtraso === 1 ? 'Venció ayer' : `Venció hace ${f.diasAtraso} días`}</div>}
+      </TableCell>
       <TableCell className="uppercase">{f.asistente ? corto(f.asistente) : <span className="text-muted-foreground">—</span>}</TableCell>
       <TableCell className="min-w-52">
         <NotaEditable key={f.nota ?? ''} trabajoId={t.id} nota={f.nota} />
@@ -362,28 +387,27 @@ function NotaEditable({ trabajoId, nota }: { trabajoId: string; nota: string | n
 
 /** Descarga la semana como CSV (se abre directamente en Excel). */
 function descargarCsv(tablero: TableroEntregas) {
-  const cabecera = ['Entrega', 'Actividad', 'Horas', 'Cliente', 'Celular', 'Enlace', 'Entrega por el cliente', 'Jefe de valoración', 'Auxiliar', 'Inicio', 'Asistente', 'Estado', 'Nota']
-  const filas = tablero.dias.flatMap((d) =>
-    d.filas.map((f) => {
-      const t = f.trabajo
-      const cliente = t.proveedor ? `${t.proveedor.nombres} ${t.proveedor.apellidos}` : (nombreCompleto(t.titular) ?? '')
-      return [
-        d.fecha,
-        f.actividad?.nombre ?? '',
-        f.actividad ? duracion(f.actividad.minutosEstimados) : '',
-        cliente,
-        t.titular?.celular ?? '',
-        f.enlace ?? '',
-        f.entregaCliente,
-        t.jefeResponsable ? corto(t.jefeResponsable) : '',
-        f.auxiliares.map(corto).join(' - '),
-        f.inicio ? `${formatearFecha(f.inicio)} ${formatearHora(f.inicio)}` : '',
-        f.asistente ? corto(f.asistente) : '',
-        [NOMBRE_SEGUIMIENTO[t.seguimiento.principal], ...t.seguimiento.etiquetas.map((e) => NOMBRE_SEGUIMIENTO[e])].join(', '),
-        f.nota ?? '',
-      ]
-    }),
-  )
+  const cabecera = ['Entrega', 'Actividad', 'Horas', 'Cliente', 'Celular', 'Enlace', 'Entrega por el cliente', 'Jefe de valoración', 'Auxiliar', 'Inicio', 'Asistente', 'Estado', 'Nota', 'Días de atraso']
+  const filas = [...tablero.atrasados, ...tablero.dias.flatMap((d) => d.filas)].map((f) => {
+    const t = f.trabajo
+    const cliente = t.proveedor ? `${t.proveedor.nombres} ${t.proveedor.apellidos}` : (nombreCompleto(t.titular) ?? '')
+    return [
+      f.entregaInterna,
+      f.actividad?.nombre ?? '',
+      f.actividad ? duracion(f.actividad.minutosEstimados) : '',
+      cliente,
+      t.titular?.celular ?? '',
+      f.enlace ?? '',
+      f.entregaCliente,
+      t.jefeResponsable ? corto(t.jefeResponsable) : '',
+      f.auxiliares.map(corto).join(' - '),
+      f.inicio ? `${formatearFecha(f.inicio)} ${formatearHora(f.inicio)}` : '',
+      f.asistente ? corto(f.asistente) : '',
+      [NOMBRE_SEGUIMIENTO[t.seguimiento.principal], ...t.seguimiento.etiquetas.map((e) => NOMBRE_SEGUIMIENTO[e])].join(', '),
+      f.nota ?? '',
+      f.diasAtraso > 0 ? String(f.diasAtraso) : '',
+    ]
+  })
   const celda = (v: string) => `"${v.replaceAll('"', '""')}"`
   const texto = '﻿' + [cabecera, ...filas].map((fila) => fila.map(celda).join(';')).join('\r\n')
   const url = URL.createObjectURL(new Blob([texto], { type: 'text/csv;charset=utf-8' }))

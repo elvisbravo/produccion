@@ -1,7 +1,7 @@
 /**
  * Pruebas e2e del registro directo de clientes que ya trabajan con nosotros (base produccion_test).
  */
-import { diaEnLima, sumarDias, type CatalogosProspecto, type ReporteConversion, type TrabajoDetalle, type UsuarioResumen } from '@grupoes/shared';
+import { diaEnLima, sumarDias, type CatalogosProspecto, type ReporteConversion, type TableroEntregas, type TrabajoDetalle, type UsuarioResumen } from '@grupoes/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -261,6 +261,36 @@ describe('Cliente directo (e2e)', () => {
     expect((await fila('prod'))!.nota).toBe('Para el lunes');
     await http().put(`/api/trabajos/${creado.id}/nota-entrega`).set(como('admin')).send({ nota: '' }).expect(204);
     expect((await fila('prod'))!.nota).toBeNull();
+    await prisma.trabajo.deleteMany({ where: { id: creado.id } });
+    await prisma.prospecto.deleteMany({ where: { creadoPor: ids.prod, trabajo: null } });
+  });
+
+  it('el tablero muestra lo atrasado de antes solo en el periodo de hoy, y no lo que ya se entregó', async () => {
+    const actividades = (await http().get('/api/catalogos/actividades').set(como('admin')).expect(200)).body.actividades as { id: string; nombre: string }[];
+    const integrantes = [{ celular: `9${sufijo}83`, nombres: 'Con', apellidos: 'Atraso', email: `con.atraso.${sufijo}@correo.com`, tipoDocumento: 'DNI', numeroDocumento: `4${sufijo}3`, esTitular: true }];
+    const limite = sumarDias(hoy, -9);
+    const programacion = { actividadId: actividades.find((a) => a.nombre === 'Elaboración')!.id, minutosEstimados: 60, hora: '10:00', auxiliarPrincipalId: ids.aux, jefeResponsableId: ids.jefe };
+    const creado = (await enviar('prod', { integrantes, pagos: [], contrato: undefined, trabajo: { ...(cuerpo.trabajo as object), fechaInicio: sumarDias(hoy, -20), fechaLimite: limite }, programacion }).expect(201)).body as TrabajoDetalle;
+    const tablero = async (consulta: string) => (await http().get(`/api/entregas?${consulta}`).set(como('prod')).expect(200)).body as TableroEntregas;
+    const atrasado = async (consulta: string) => (await tablero(consulta)).atrasados.find((f) => f.trabajo.id === creado.id);
+    const actual = `desde=${sumarDias(hoy, -1)}&hasta=${sumarDias(hoy, 5)}`;
+    expect(await atrasado(actual)).toMatchObject({ entregaInterna: limite, diasAtraso: 9, actividad: { nombre: 'Elaboración' } });
+    // Respeta los filtros
+    expect(await atrasado(`${actual}&auxiliarId=${ids.aux}`)).toBeDefined();
+    expect(await atrasado(`${actual}&auxiliarId=${ids.jefe}`)).toBeUndefined();
+    // En la semana en que venció va en su día (no se repite), y otras semanas no muestran atrasados
+    const deEntonces = await tablero(`desde=${sumarDias(limite, -1)}&hasta=${sumarDias(limite, 5)}`);
+    expect(deEntonces.atrasados).toHaveLength(0);
+    expect(deEntonces.dias.find((d) => d.fecha === limite)!.filas.find((f) => f.trabajo.id === creado.id)!.diasAtraso).toBe(9);
+    const conHoy = await tablero(`desde=${limite}&hasta=${hoy}`);
+    expect(conHoy.atrasados.some((f) => f.trabajo.id === creado.id)).toBe(false);
+    expect((await tablero(`desde=${sumarDias(hoy, 7)}&hasta=${sumarDias(hoy, 13)}`)).atrasados).toHaveLength(0);
+    // Enviado al cliente (falta su respuesta): deja de estar atrasado
+    await prisma.tarea.updateMany({ where: { trabajoId: creado.id }, data: { estado: 'completada', completadaEn: new Date() } });
+    await prisma.entregable.updateMany({ where: { trabajoId: creado.id }, data: { estado: 'aprobado' } });
+    expect(await atrasado(actual)).toBeDefined();
+    await prisma.entregable.updateMany({ where: { trabajoId: creado.id }, data: { estado: 'entregado' } });
+    expect(await atrasado(actual)).toBeUndefined();
     await prisma.trabajo.deleteMany({ where: { id: creado.id } });
     await prisma.prospecto.deleteMany({ where: { creadoPor: ids.prod, trabajo: null } });
   });

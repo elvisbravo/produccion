@@ -45,6 +45,8 @@ export interface EntregaFila {
   semaforo: Semaforo | null
   /** Ya se trabajó más de lo estimado. */
   revisarTiempos: boolean
+  /** Días desde que venció sin haberse entregado (0 = no está atrasada). */
+  diasAtraso: number
   nota: string | null
 }
 
@@ -59,5 +61,7 @@ export interface DiaEntregas {
 export interface TableroEntregas {
   desde: string
   hasta: string
+  /** Vencidas antes de `desde` y aún sin entregar, de la más antigua a la más reciente. Solo si el periodo incluye hoy. */
+  atrasados: EntregaFila[]
   dias: DiaEntregas[]
 }
