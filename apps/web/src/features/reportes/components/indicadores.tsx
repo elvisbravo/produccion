@@ -50,8 +50,10 @@ function TablaPuntualidad({ titulo, filas }: { titulo: string; filas: FilaPuntua
 export function ReportePuntualidadVista({ desde, hasta }: Props) {
   const { data } = useQuery(puntualidadQuery(desde, hasta))
   if (!data) return <Cargando />
+  const n = data.registradosVencidos
+  const excluidos = n === 0 ? '' : n === 1 ? ' No se cuenta 1 entregable cuyo trabajo ya estaba vencido al registrarlo en el sistema.' : ` No se cuentan ${n} entregables cuyos trabajos ya estaban vencidos al registrarlos en el sistema.`
   if (data.total.total === 0) {
-    return <SinDatos icono={<PackageCheck />} titulo="Sin entregables para evaluar" descripcion="Se evalúan los que vencen en el periodo y ya se entregaron o ya vencieron." />
+    return <SinDatos icono={<PackageCheck />} titulo="Sin entregables para evaluar" descripcion={`Se evalúan los que vencen en el periodo y ya se entregaron o ya vencieron.${excluidos}`} />
   }
   return (
     <div className="flex flex-col gap-6">
@@ -62,7 +64,7 @@ export function ReportePuntualidadVista({ desde, hasta }: Props) {
       </div>
       <p className="text-sm text-muted-foreground">
         A tiempo = la primera entrega al cliente fue hasta la fecha límite. Los que aún no vencen y no se entregaron no cuentan todavía.
-        {data.registradosVencidos > 0 && ` Tampoco ${data.registradosVencidos === 1 ? 'cuenta 1 entregable de un trabajo que ya estaba vencido' : `cuentan ${data.registradosVencidos} entregables de trabajos que ya estaban vencidos`} al registrarlo en el sistema.`}
+        {excluidos}
       </p>
       <div className="grid gap-6 lg:grid-cols-2">
         <TablaPuntualidad titulo="Por auxiliar" filas={data.porAuxiliar} />
